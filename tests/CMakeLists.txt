@@ -27,6 +27,7 @@ set(VKW_TEST_SRC_FILES
     src/TestDescriptorIndexing.cpp
     src/TestDescriptorBuffers.cpp
     src/TestGraphicsPipeline.cpp
+    src/TestSynchronization.cpp
 )
 
 find_package(Vulkan REQUIRED COMPONENTS glslc)
