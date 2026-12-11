@@ -50,8 +50,7 @@ class Semaphore
 
     bool initialized() const { return initialized_; }
 
-    VkSemaphore& getHandle() { return semaphore_; }
-    const VkSemaphore& getHandle() const { return semaphore_; }
+    VkSemaphore getHandle() const { return semaphore_; }
 
   private:
     const Device* device_{nullptr};
@@ -83,8 +82,7 @@ class TimelineSemaphore
 
     bool initialized() const { return initialized_; }
 
-    VkSemaphore& getHandle() { return semaphore_; }
-    const VkSemaphore& getHandle() const { return semaphore_; }
+    VkSemaphore getHandle() const { return semaphore_; }
 
     bool wait(const uint64_t waitValue, const uint64_t timeout = ~uint64_t(0))
     {
@@ -181,8 +179,7 @@ class Fence
         const vkw::Device& device, const std::vector<Fence*>& fences,
         const uint64_t timeout = std::numeric_limits<uint64_t>::max());
 
-    VkFence& getHandle() { return fence_; }
-    const VkFence& getHandle() const { return fence_; }
+    VkFence getHandle() const { return fence_; }
 
   private:
     const Device* device_{nullptr};
@@ -210,8 +207,7 @@ class Event
 
     bool initialized() const { return initialized_; }
 
-    VkEvent& getHandle() { return event_; }
-    const VkEvent& getHandle() const { return event_; }
+    VkEvent getHandle() const { return event_; }
 
   private:
     const Device* device_{nullptr};
