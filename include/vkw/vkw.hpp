@@ -45,6 +45,7 @@
 #include "vkw/detail/RenderPass.hpp"
 #include "vkw/detail/RenderingAttachment.hpp"
 #include "vkw/detail/Sampler.hpp"
+#include "vkw/details/SparseBuffer.hpp"
 #include "vkw/detail/Surface.hpp"
 #include "vkw/detail/Swapchain.hpp"
 #include "vkw/detail/Synchronization.hpp"

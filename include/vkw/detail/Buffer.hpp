@@ -211,6 +211,7 @@ class Buffer : public BaseBuffer
         size_ = 0;
         usage_ = {};
         allocInfo_ = {};
+        hostPtr_ = nullptr;
 
         initialized_ = false;
         device_ = nullptr;
