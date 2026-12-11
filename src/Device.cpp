@@ -72,6 +72,7 @@ Device& Device::operator=(Device&& rhs)
     this->clear();
 
     std::swap(instance_, rhs.instance_);
+    std::swap(vkDeviceTable_, rhs.vkDeviceTable_);
 
     std::swap(deviceFeatures_, rhs.deviceFeatures_);
     std::swap(deviceProperties_, rhs.deviceProperties_);
@@ -81,11 +82,20 @@ Device& Device::operator=(Device&& rhs)
 
     std::swap(memAllocator_, rhs.memAllocator_);
 
+    queuePriorities_.swap(rhs.queuePriorities_);
+    deviceQueues_.swap(rhs.deviceQueues_);
+
     std::swap(device_, rhs.device_);
 
     std::swap(useDeviceBufferAddress_, rhs.useDeviceBufferAddress_);
 
     std::swap(initialized_, rhs.initialized_);
+
+    // Queue stores a pointer to the owning device's dispatch table.
+    for(auto& queue : deviceQueues_)
+    {
+        queue.vk = &vkDeviceTable_;
+    }
 
     return *this;
 }
@@ -174,23 +184,31 @@ bool Device::init(
 
 void Device::clear()
 {
-    vmaDestroyAllocator(memAllocator_);
+    if(memAllocator_ != VK_NULL_HANDLE)
+    {
+        vmaDestroyAllocator(memAllocator_);
+    }
     memAllocator_ = VK_NULL_HANDLE;
 
-    if(physicalDevice_ != VK_NULL_HANDLE)
+    if(device_ != VK_NULL_HANDLE)
     {
         vk().vkDestroyDevice(device_, nullptr);
     }
 
     instance_ = nullptr;
+    vkDeviceTable_ = {};
 
     deviceFeatures_ = {};
     deviceProperties_ = {};
     physicalDevice_ = VK_NULL_HANDLE;
+    memProperties_ = {};
+    descriptorBufferProperties_ = {};
 
     deviceQueues_.clear();
+    queuePriorities_.clear();
     device_ = VK_NULL_HANDLE;
 
+    useDeviceBufferAddress_ = VK_FALSE;
     initialized_ = false;
 }
 
