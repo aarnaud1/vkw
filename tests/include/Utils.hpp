@@ -300,6 +300,19 @@ class TestUtils
         return true;
     }
 
+    static bool downloadRGBA8Image(
+        const vkw::Device& device, const vkw::BaseImage& image, std::vector<uint8_t>& outPixels,
+        const uint32_t width, const uint32_t height);
+
+    static bool checkSolidColor(
+        const std::vector<uint8_t>& pixels, const uint32_t width, const uint32_t height, const uint8_t r,
+        const uint8_t g, const uint8_t b, const uint8_t a);
+
+    static bool checkColorRegion(
+        const std::vector<uint8_t>& pixels, const uint32_t width, const uint32_t height,
+        const uint32_t xBegin, const uint32_t xEnd, const uint32_t yBegin, const uint32_t yEnd,
+        const uint8_t r, const uint8_t g, const uint8_t b, const uint8_t a, const uint8_t tolerance = 0);
+
     static bool isFormatSupported(
         const VkPhysicalDevice physicalDevice, const VkFormat format,
         const VkFormatFeatureFlags requiredFeatures, const VkImageTiling tiling = VK_IMAGE_TILING_OPTIMAL);

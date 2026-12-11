@@ -22,6 +22,50 @@
 
 #include "Utils.hpp"
 
+bool TestUtils::downloadRGBA8Image(
+    const vkw::Device& device, const vkw::BaseImage& image, std::vector<uint8_t>& outPixels,
+    const uint32_t width, const uint32_t height)
+{
+    outPixels.resize(static_cast<size_t>(width) * height * 4);
+    return downloadImage<uint32_t>(device, image, outPixels.data(), width, height);
+}
+
+bool TestUtils::checkSolidColor(
+    const std::vector<uint8_t>& pixels, const uint32_t width, const uint32_t height, const uint8_t r,
+    const uint8_t g, const uint8_t b, const uint8_t a)
+{
+    return checkColorRegion(pixels, width, height, 0, width, 0, height, r, g, b, a);
+}
+
+bool TestUtils::checkColorRegion(
+    const std::vector<uint8_t>& pixels, const uint32_t width, const uint32_t height, const uint32_t xBegin,
+    const uint32_t xEnd, const uint32_t yBegin, const uint32_t yEnd, const uint8_t r, const uint8_t g,
+    const uint8_t b, const uint8_t a, const uint8_t tolerance)
+{
+    const size_t expectedSize = static_cast<size_t>(width) * height * 4;
+    if(pixels.size() != expectedSize || xBegin > xEnd || xEnd > width || yBegin > yEnd || yEnd > height)
+    {
+        return false;
+    }
+
+    const int32_t toleranceValue = tolerance;
+    for(uint32_t y = yBegin; y < yEnd; ++y)
+    {
+        for(uint32_t x = xBegin; x < xEnd; ++x)
+        {
+            const uint8_t* p = &pixels[(static_cast<size_t>(y) * width + x) * 4];
+            if((std::abs(static_cast<int32_t>(p[0]) - r) > toleranceValue)
+               || (std::abs(static_cast<int32_t>(p[1]) - g) > toleranceValue)
+               || (std::abs(static_cast<int32_t>(p[2]) - b) > toleranceValue)
+               || (std::abs(static_cast<int32_t>(p[3]) - a) > toleranceValue))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool TestUtils::isFormatSupported(
     const VkPhysicalDevice physicalDevice, const VkFormat format, const VkFormatFeatureFlags requiredFeatures,
     const VkImageTiling tiling)

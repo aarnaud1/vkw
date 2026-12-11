@@ -67,11 +67,13 @@ struct PushConstants
     float scaleX;
     float scaleY;
     float depth;
-    float colorR;
+    alignas(16) float colorR;
     float colorG;
     float colorB;
     float colorA;
 };
+
+static_assert(sizeof(PushConstants) == 48);
 
 // -----------------------------------------------------------------------------------------------------------
 
@@ -161,28 +163,6 @@ bool launchGraphicsPipelineTests(const vkw::Instance& instance, const VkPhysical
 }
 
 // -----------------------------------------------------------------------------------------------------------
-
-static bool downloadRGBA8Image(
-    const vkw::Device& device, const vkw::BaseImage& image, std::vector<uint8_t>& outPixels)
-{
-    outPixels.resize(imgW * imgH * 4);
-    return TestUtils::downloadImage<uint32_t>(
-        device, image, reinterpret_cast<uint32_t*>(outPixels.data()), imgW, imgH);
-}
-
-static bool checkSolidColor(
-    const std::vector<uint8_t>& pixels, const uint8_t r, const uint8_t g, const uint8_t b, const uint8_t a)
-{
-    for(uint32_t i = 0; i < imgW * imgH; ++i)
-    {
-        const uint8_t* p = &pixels[i * 4];
-        if((p[0] != r) || (p[1] != g) || (p[2] != b) || (p[3] != a))
-        {
-            return false;
-        }
-    }
-    return true;
-}
 
 // -----------------------------------------------------------------------------------------------------------
 
@@ -284,12 +264,12 @@ bool testBasicGraphicsPipelineRenderPass(const vkw::Device& device)
     }
 
     std::vector<uint8_t> pixels;
-    if(!downloadRGBA8Image(device, colorImage, pixels))
+    if(!TestUtils::downloadRGBA8Image(device, colorImage, pixels, imgW, imgH))
     {
         return false;
     }
 
-    if(!checkSolidColor(pixels, 255, 0, 0, 255))
+    if(!TestUtils::checkSolidColor(pixels, imgW, imgH, 255, 0, 0, 255))
     {
         vkw::utils::Log::Error(testName, "  Basic pipeline: unexpected color output");
         return false;
@@ -391,12 +371,12 @@ bool testBasicGraphicsPipelineDynamicRendering(const vkw::Device& device)
     }
 
     std::vector<uint8_t> pixels;
-    if(!downloadRGBA8Image(device, colorImage, pixels))
+    if(!TestUtils::downloadRGBA8Image(device, colorImage, pixels, imgW, imgH))
     {
         return false;
     }
 
-    if(!checkSolidColor(pixels, 255, 0, 0, 255))
+    if(!TestUtils::checkSolidColor(pixels, imgW, imgH, 255, 0, 0, 255))
     {
         vkw::utils::Log::Error(testName, "  Dynamic rendering: unexpected color output");
         return false;
@@ -531,12 +511,12 @@ bool testPushConstantStages(const vkw::Device& device)
     }
 
     std::vector<uint8_t> pixels;
-    if(!downloadRGBA8Image(device, colorImage, pixels))
+    if(!TestUtils::downloadRGBA8Image(device, colorImage, pixels, imgW, imgH))
     {
         return false;
     }
 
-    if(!checkSolidColor(pixels, 255, 0, 0, 255))
+    if(!TestUtils::checkSolidColor(pixels, imgW, imgH, 255, 0, 0, 255))
     {
         vkw::utils::Log::Error(testName, "  Basic pipeline: unexpected color output");
         return false;
@@ -547,24 +527,462 @@ bool testPushConstantStages(const vkw::Device& device)
 
 // -----------------------------------------------------------------------------------------------------------
 
-bool testDynamicViewportScissor(const vkw::Device& /*device*/)
+bool testDynamicViewportScissor(const vkw::Device& device)
 {
-    /// @todo: Implement testDynamicViewportScissor()
+    vkw::DeviceImage<VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT> colorImage{
+        device, VK_IMAGE_TYPE_2D, colorFormat, VkExtent3D{imgW, imgH, 1},
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+    if(!colorImage.initialized())
+    {
+        return false;
+    }
+
+    VkImageSubresourceRange subresourceRange = {};
+    subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    subresourceRange.layerCount = 1;
+    subresourceRange.levelCount = 1;
+
+    vkw::ImageView colorView{device, colorImage, VK_IMAGE_VIEW_TYPE_2D, colorFormat, subresourceRange};
+    if(!colorView.initialized())
+    {
+        return false;
+    }
+
+    if(!TestUtils::changeImageLayout(
+           device, colorImage, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL))
+    {
+        return false;
+    }
+
+    vkw::RenderPass renderPass{device};
+    renderPass.addColorAttachment(
+        colorFormat, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE);
+    renderPass.addSubPass({0});
+    renderPass.create();
+
+    vkw::Framebuffer framebuffer{device, renderPass, imgW, imgH};
+    framebuffer.addAttachment(colorView);
+    framebuffer.create();
+
+    constexpr VkShaderStageFlags shaderStages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    vkw::PipelineLayout pipelineLayout{device};
+    pipelineLayout.reservePushConstants<PushConstants>(shaderStages);
+    if(!pipelineLayout.create())
+    {
+        return false;
+    }
+
+    vkw::GraphicsPipeline pipeline{device};
+    pipeline.addShaderStage(
+        VK_SHADER_STAGE_VERTEX_BIT, reinterpret_cast<const char*>(coloredQuadVertSpv),
+        sizeof(coloredQuadVertSpv));
+    pipeline.addShaderStage(
+        VK_SHADER_STAGE_FRAGMENT_BIT, reinterpret_cast<const char*>(coloredQuadFragSpv),
+        sizeof(coloredQuadFragSpv));
+    pipeline.addDynamicState(VK_DYNAMIC_STATE_VIEWPORT).addDynamicState(VK_DYNAMIC_STATE_SCISSOR);
+    if(!pipeline.createPipeline(renderPass, pipelineLayout))
+    {
+        return false;
+    }
+
+    const auto graphicsQueue = device.getQueues(vkw::QueueUsageBits::Graphics)[0];
+    vkw::CommandPool cmdPool{device, graphicsQueue};
+    if(!cmdPool.initialized())
+    {
+        return false;
+    }
+
+    auto cmdBuffer = cmdPool.createCommandBuffer();
+    if(!cmdBuffer.initialized())
+    {
+        return false;
+    }
+
+    PushConstants params{};
+    params.offsetX = 0.0f;
+    params.offsetY = 0.0f;
+    params.scaleX = 1.0f;
+    params.scaleY = 1.0f;
+    params.depth = 0.0f;
+
+    cmdBuffer.begin(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
+    cmdBuffer.beginRenderPass(
+        renderPass, framebuffer.getHandle(), VkOffset2D{0, 0}, VkExtent2D{imgW, imgH},
+        VkClearColorValue{{0.0f, 0.0f, 0.0f, 1.0f}});
+    cmdBuffer.bindGraphicsPipeline(pipeline);
+
+    params.colorR = 1.0f;
+    params.colorG = 0.0f;
+    params.colorB = 0.0f;
+    params.colorA = 1.0f;
+    cmdBuffer.setViewport(0.0f, 0.0f, static_cast<float>(imgW / 2), static_cast<float>(imgH));
+    cmdBuffer.setScissor(VkOffset2D{0, 0}, VkExtent2D{imgW, imgH});
+    cmdBuffer.pushConstants(pipelineLayout, params, shaderStages);
+    cmdBuffer.draw(6, 1, 0, 0);
+
+    params.colorR = 0.0f;
+    params.colorG = 1.0f;
+    params.colorB = 0.0f;
+    params.colorA = 1.0f;
+    cmdBuffer.setViewport(0.0f, 0.0f, static_cast<float>(imgW), static_cast<float>(imgH));
+    cmdBuffer.setScissor(VkOffset2D{static_cast<int32_t>(imgW / 2), 0}, VkExtent2D{imgW / 2, imgH});
+    cmdBuffer.pushConstants(pipelineLayout, params, shaderStages);
+    cmdBuffer.draw(6, 1, 0, 0);
+
+    cmdBuffer.endRenderPass();
+    cmdBuffer.end();
+
+    vkw::Fence fence{device};
+    if(!fence.initialized())
+    {
+        return false;
+    }
+    if(graphicsQueue.submit(cmdBuffer, fence) != VK_SUCCESS || !fence.wait())
+    {
+        return false;
+    }
+
+    if(!TestUtils::changeImageLayout(
+           device, colorImage, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL))
+    {
+        return false;
+    }
+
+    std::vector<uint8_t> pixels;
+    if(!TestUtils::downloadRGBA8Image(device, colorImage, pixels, imgW, imgH))
+    {
+        return false;
+    }
+
+    if(!TestUtils::checkColorRegion(pixels, imgW, imgH, 0, imgW / 2, 0, imgH, 255, 0, 0, 255)
+       || !TestUtils::checkColorRegion(pixels, imgW, imgH, imgW / 2, imgW, 0, imgH, 0, 255, 0, 255))
+    {
+        vkw::utils::Log::Error(testName, "  Dynamic viewport/scissor: unexpected color output");
+        return false;
+    }
+
     return true;
 }
 
 // -----------------------------------------------------------------------------------------------------------
 
-bool testDepthTest(const vkw::Device& /*device*/)
+bool testDepthTest(const vkw::Device& device)
 {
-    /// @todo: Implement testDepthTest()
+    if(!TestUtils::isFormatSupported(
+           device.getPhysicalDevice(), depthFormat, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
+       || !TestUtils::isImageSupported(
+           device.getPhysicalDevice(), depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))
+    {
+        vkw::utils::Log::Info(testName, "Depth format not supported, skipping depth test");
+        return true;
+    }
+
+    vkw::DeviceImage<VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT> colorImage{
+        device, VK_IMAGE_TYPE_2D, colorFormat, VkExtent3D{imgW, imgH, 1},
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+    if(!colorImage.initialized())
+    {
+        return false;
+    }
+
+    vkw::DeviceImage<VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT> depthImage{
+        device, VK_IMAGE_TYPE_2D, depthFormat, VkExtent3D{imgW, imgH, 1},
+        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT};
+    if(!depthImage.initialized())
+    {
+        return false;
+    }
+
+    VkImageSubresourceRange colorSubresourceRange = {};
+    colorSubresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    colorSubresourceRange.layerCount = 1;
+    colorSubresourceRange.levelCount = 1;
+
+    vkw::ImageView colorView{device, colorImage, VK_IMAGE_VIEW_TYPE_2D, colorFormat, colorSubresourceRange};
+    if(!colorView.initialized())
+    {
+        return false;
+    }
+
+    VkImageSubresourceRange depthSubresourceRange = {};
+    depthSubresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+    depthSubresourceRange.layerCount = 1;
+    depthSubresourceRange.levelCount = 1;
+
+    vkw::ImageView depthView{device, depthImage, VK_IMAGE_VIEW_TYPE_2D, depthFormat, depthSubresourceRange};
+    if(!depthView.initialized())
+    {
+        return false;
+    }
+
+    if(!TestUtils::changeImageLayout(
+           device, colorImage, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL))
+    {
+        return false;
+    }
+
+    vkw::RenderPass renderPass{device};
+    renderPass.addColorAttachment(
+        colorFormat, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE);
+    renderPass.addDepthStencilAttachment(
+        depthFormat, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+        VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_DONT_CARE);
+    renderPass.addSubPass({0}, {1});
+    renderPass.create();
+
+    vkw::Framebuffer framebuffer{device, renderPass, imgW, imgH};
+    framebuffer.addAttachment(colorView).addAttachment(depthView);
+    framebuffer.create();
+
+    constexpr VkShaderStageFlags shaderStages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    vkw::PipelineLayout pipelineLayout{device};
+    pipelineLayout.reservePushConstants<PushConstants>(shaderStages);
+    if(!pipelineLayout.create())
+    {
+        return false;
+    }
+
+    vkw::GraphicsPipeline pipeline{device};
+    pipeline.addShaderStage(
+        VK_SHADER_STAGE_VERTEX_BIT, reinterpret_cast<const char*>(coloredQuadVertSpv),
+        sizeof(coloredQuadVertSpv));
+    pipeline.addShaderStage(
+        VK_SHADER_STAGE_FRAGMENT_BIT, reinterpret_cast<const char*>(coloredQuadFragSpv),
+        sizeof(coloredQuadFragSpv));
+    pipeline.viewports()[0]
+        = VkViewport{0.0f, 0.0f, static_cast<float>(imgW), static_cast<float>(imgH), 0.0f, 1.0f};
+    pipeline.scissors()[0] = VkRect2D{{0, 0}, {imgW, imgH}};
+    pipeline.depthStencilStateInfo().depthTestEnable = VK_TRUE;
+    pipeline.depthStencilStateInfo().depthWriteEnable = VK_TRUE;
+    pipeline.depthStencilStateInfo().depthCompareOp = VK_COMPARE_OP_LESS;
+    if(!pipeline.createPipeline(renderPass, pipelineLayout))
+    {
+        return false;
+    }
+
+    const auto graphicsQueue = device.getQueues(vkw::QueueUsageBits::Graphics)[0];
+    vkw::CommandPool cmdPool{device, graphicsQueue};
+    if(!cmdPool.initialized())
+    {
+        return false;
+    }
+
+    auto cmdBuffer = cmdPool.createCommandBuffer();
+    if(!cmdBuffer.initialized())
+    {
+        return false;
+    }
+
+    PushConstants params{};
+    params.offsetX = 0.0f;
+    params.offsetY = 0.0f;
+    params.scaleX = 1.0f;
+    params.scaleY = 1.0f;
+    params.depth = 0.75f;
+    params.colorR = 1.0f;
+    params.colorG = 0.0f;
+    params.colorB = 0.0f;
+    params.colorA = 1.0f;
+
+    cmdBuffer.begin(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
+    cmdBuffer.beginRenderPass(
+        renderPass, framebuffer.getHandle(), VkOffset2D{0, 0}, VkExtent2D{imgW, imgH},
+        VkClearColorValue{{0.0f, 0.0f, 0.0f, 1.0f}});
+    cmdBuffer.bindGraphicsPipeline(pipeline);
+    cmdBuffer.pushConstants(pipelineLayout, params, shaderStages);
+    cmdBuffer.draw(6, 1, 0, 0);
+
+    params.scaleX = 0.5f;
+    params.scaleY = 0.5f;
+    params.depth = 0.25f;
+    params.colorR = 0.0f;
+    params.colorG = 1.0f;
+    params.colorB = 0.0f;
+    cmdBuffer.pushConstants(pipelineLayout, params, shaderStages);
+    cmdBuffer.draw(6, 1, 0, 0);
+
+    params.depth = 0.5f;
+    params.colorR = 0.0f;
+    params.colorG = 0.0f;
+    params.colorB = 1.0f;
+    cmdBuffer.pushConstants(pipelineLayout, params, shaderStages);
+    cmdBuffer.draw(6, 1, 0, 0);
+    cmdBuffer.endRenderPass();
+    cmdBuffer.end();
+
+    vkw::Fence fence{device};
+    if(!fence.initialized())
+    {
+        return false;
+    }
+    if(graphicsQueue.submit(cmdBuffer, fence) != VK_SUCCESS || !fence.wait())
+    {
+        return false;
+    }
+
+    if(!TestUtils::changeImageLayout(
+           device, colorImage, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL))
+    {
+        return false;
+    }
+
+    std::vector<uint8_t> pixels;
+    if(!TestUtils::downloadRGBA8Image(device, colorImage, pixels, imgW, imgH))
+    {
+        return false;
+    }
+
+    if(!TestUtils::checkColorRegion(pixels, imgW, imgH, 0, imgW, 0, imgH / 4, 255, 0, 0, 255)
+       || !TestUtils::checkColorRegion(pixels, imgW, imgH, 0, imgW, 3 * imgH / 4, imgH, 255, 0, 0, 255)
+       || !TestUtils::checkColorRegion(
+           pixels, imgW, imgH, 0, imgW / 4, imgH / 4, 3 * imgH / 4, 255, 0, 0, 255)
+       || !TestUtils::checkColorRegion(
+           pixels, imgW, imgH, 3 * imgW / 4, imgW, imgH / 4, 3 * imgH / 4, 255, 0, 0, 255)
+       || !TestUtils::checkColorRegion(
+           pixels, imgW, imgH, imgW / 4, 3 * imgW / 4, imgH / 4, 3 * imgH / 4, 0, 255, 0, 255))
+    {
+        vkw::utils::Log::Error(testName, "  Depth test: unexpected color output");
+        return false;
+    }
+
     return true;
 }
 
 // -----------------------------------------------------------------------------------------------------------
 
-bool testBlend(const vkw::Device& /*device*/)
+bool testBlend(const vkw::Device& device)
 {
-    /// @todo: Implement testBlend()
+    vkw::DeviceImage<VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT> colorImage{
+        device, VK_IMAGE_TYPE_2D, colorFormat, VkExtent3D{imgW, imgH, 1},
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+    if(!colorImage.initialized())
+    {
+        return false;
+    }
+
+    VkImageSubresourceRange subresourceRange = {};
+    subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    subresourceRange.layerCount = 1;
+    subresourceRange.levelCount = 1;
+
+    vkw::ImageView colorView{device, colorImage, VK_IMAGE_VIEW_TYPE_2D, colorFormat, subresourceRange};
+    if(!colorView.initialized())
+    {
+        return false;
+    }
+
+    if(!TestUtils::changeImageLayout(
+           device, colorImage, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL))
+    {
+        return false;
+    }
+
+    vkw::RenderPass renderPass{device};
+    renderPass.addColorAttachment(
+        colorFormat, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VK_ATTACHMENT_LOAD_OP_CLEAR, VK_ATTACHMENT_STORE_OP_STORE);
+    renderPass.addSubPass({0});
+    renderPass.create();
+
+    vkw::Framebuffer framebuffer{device, renderPass, imgW, imgH};
+    framebuffer.addAttachment(colorView);
+    framebuffer.create();
+
+    constexpr VkShaderStageFlags shaderStages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    vkw::PipelineLayout pipelineLayout{device};
+    pipelineLayout.reservePushConstants<PushConstants>(shaderStages);
+    if(!pipelineLayout.create())
+    {
+        return false;
+    }
+
+    vkw::GraphicsPipeline pipeline{device};
+    pipeline.addShaderStage(
+        VK_SHADER_STAGE_VERTEX_BIT, reinterpret_cast<const char*>(coloredQuadVertSpv),
+        sizeof(coloredQuadVertSpv));
+    pipeline.addShaderStage(
+        VK_SHADER_STAGE_FRAGMENT_BIT, reinterpret_cast<const char*>(coloredQuadFragSpv),
+        sizeof(coloredQuadFragSpv));
+    pipeline.viewports()[0]
+        = VkViewport{0.0f, 0.0f, static_cast<float>(imgW), static_cast<float>(imgH), 0.0f, 1.0f};
+    pipeline.scissors()[0] = VkRect2D{{0, 0}, {imgW, imgH}};
+
+    auto& blend = pipeline.colorBlendAttachmentStates()[0];
+    blend.blendEnable = VK_TRUE;
+    blend.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    blend.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    blend.colorBlendOp = VK_BLEND_OP_ADD;
+    blend.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    blend.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    blend.alphaBlendOp = VK_BLEND_OP_ADD;
+    if(!pipeline.createPipeline(renderPass, pipelineLayout))
+    {
+        return false;
+    }
+
+    const auto graphicsQueue = device.getQueues(vkw::QueueUsageBits::Graphics)[0];
+    vkw::CommandPool cmdPool{device, graphicsQueue};
+    if(!cmdPool.initialized())
+    {
+        return false;
+    }
+
+    auto cmdBuffer = cmdPool.createCommandBuffer();
+    if(!cmdBuffer.initialized())
+    {
+        return false;
+    }
+
+    PushConstants params{};
+    params.offsetX = 0.0f;
+    params.offsetY = 0.0f;
+    params.scaleX = 1.0f;
+    params.scaleY = 1.0f;
+    params.depth = 0.0f;
+    params.colorR = 1.0f;
+    params.colorG = 0.0f;
+    params.colorB = 0.0f;
+    params.colorA = 0.5f;
+
+    cmdBuffer.begin(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
+    cmdBuffer.beginRenderPass(
+        renderPass, framebuffer.getHandle(), VkOffset2D{0, 0}, VkExtent2D{imgW, imgH},
+        VkClearColorValue{{0.0f, 0.0f, 1.0f, 1.0f}});
+    cmdBuffer.bindGraphicsPipeline(pipeline);
+    cmdBuffer.pushConstants(pipelineLayout, params, shaderStages);
+    cmdBuffer.draw(6, 1, 0, 0);
+    cmdBuffer.endRenderPass();
+    cmdBuffer.end();
+
+    vkw::Fence fence{device};
+    if(!fence.initialized())
+    {
+        return false;
+    }
+    if(graphicsQueue.submit(cmdBuffer, fence) != VK_SUCCESS || !fence.wait())
+    {
+        return false;
+    }
+
+    if(!TestUtils::changeImageLayout(
+           device, colorImage, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL))
+    {
+        return false;
+    }
+
+    std::vector<uint8_t> pixels;
+    if(!TestUtils::downloadRGBA8Image(device, colorImage, pixels, imgW, imgH))
+    {
+        return false;
+    }
+
+    if(!TestUtils::checkColorRegion(pixels, imgW, imgH, 0, imgW, 0, imgH, 128, 0, 128, 255, 1))
+    {
+        vkw::utils::Log::Error(testName, "  Blending: unexpected color output");
+        return false;
+    }
+
     return true;
 }
