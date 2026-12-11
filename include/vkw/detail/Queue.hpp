@@ -71,66 +71,109 @@ class Queue
 
     VkQueue getHandle() const { return queue_; }
 
-    VkResult submit(const CommandBuffer& cmdBuffer, const Fence& fence) const;
+    // -------------------------------------------------------------------------------------------------------
+    // -------------------------------------- Basic submit ---------------------------------------------------
+    // -------------------------------------------------------------------------------------------------------
 
-    VkResult submit(
-        const CommandBuffer& cmdBuffer, const std::span<std::reference_wrapper<Semaphore>>& waitSemaphores,
-        const std::span<VkPipelineStageFlags>& waitFlags,
-        const std::span<std::reference_wrapper<Semaphore>>& signalSemaphores) const;
-    VkResult submit(
-        const CommandBuffer& cmdBuffer, const std::span<std::reference_wrapper<Semaphore>>& waitSemaphores,
-        const std::span<VkPipelineStageFlags>& waitFlags,
-        const std::span<std::reference_wrapper<Semaphore>>& signalSemaphores, const Fence& fence) const;
-    VkResult submit(
-        const VkCommandBuffer cmdBuffer, const std::span<VkSemaphore>& waitSemaphores,
-        const std::span<VkPipelineStageFlags>& waitFlags, const std::span<VkSemaphore>& signalSemaphores,
-        const VkFence fence = VK_NULL_HANDLE) const;
+    VkResult submit(const CommandBuffer& cmdBuffer, const Fence& fence = defaultFenceInitializer()) const;
 
-    VkResult submit(
-        const CommandBuffer& cmdBuffer, const TimelineSemaphore& semaphore,
-        const VkPipelineStageFlags waitFlags, const uint64_t waitValue, const uint64_t signalValue) const;
+    // -------------------------------------------------------------------------------------------------------
+    // -------------------------------------- Timeline semaphore submits -------------------------------------
+    // -------------------------------------------------------------------------------------------------------
+
     VkResult submit(
         const CommandBuffer& cmdBuffer, const TimelineSemaphore& semaphore,
         const VkPipelineStageFlags waitFlags, const uint64_t waitValue, const uint64_t signalValue,
-        const Fence& fence) const;
+        const Fence& fence = defaultFenceInitializer()) const;
+
     VkResult submit(
         const VkCommandBuffer cmdBuffer, const VkSemaphore& semaphore, const VkPipelineStageFlags waitFlags,
         const uint64_t waitValue, const uint64_t signalValue, const VkFence fence = VK_NULL_HANDLE) const;
 
+    // -------------------------------------------------------------------------------------------------------
+    // ------------------------------- Multiple submits ------------------------------------------------------
+    // -------------------------------------------------------------------------------------------------------
+
+    template <size_t WaitCount, size_t SignalCount>
+    VkResult submit(
+        const CommandBuffer& cmdBuffer, const utils::RefList<Semaphore, WaitCount>& waitSemaphores,
+        const std::span<const VkPipelineStageFlags> waitFlags,
+        const utils::RefList<Semaphore, SignalCount>& signalSemaphores,
+        const Fence& fence = defaultFenceInitializer()) const
+    {
+        return submit(cmdBuffer, waitSemaphores.span(), waitFlags, signalSemaphores.span(), fence);
+    }
     VkResult submit(
         const CommandBuffer& cmdBuffer,
-        const std::span<std::reference_wrapper<TimelineSemaphore>>& waitSemaphores,
-        const std::span<VkPipelineStageFlags>& waitFlags, const std::span<uint64_t>& waitValues,
-        const std::span<std::reference_wrapper<TimelineSemaphore>>& signalSemaphores,
-        const std::span<uint64_t>& signalValues) const;
+        const std::span<const std::reference_wrapper<Semaphore>> waitSemaphores,
+        const std::span<const VkPipelineStageFlags> waitFlags,
+        const std::span<const std::reference_wrapper<Semaphore>> signalSemaphores,
+        const Fence& fence = defaultFenceInitializer()) const;
+
+    VkResult submit(
+        const VkCommandBuffer cmdBuffer, const std::span<const VkSemaphore> waitSemaphores,
+        const std::span<const VkPipelineStageFlags> waitFlags,
+        const std::span<const VkSemaphore> signalSemaphores, const VkFence fence = VK_NULL_HANDLE) const;
+
+    // -------------------------------------------------------------------------------------------------------
+    // ------------------------------- Multiple submits with timeline semaphores------------------------------
+    // -------------------------------------------------------------------------------------------------------
+
+    template <size_t WaitCount, size_t SignalCount>
+    VkResult submit(
+        const CommandBuffer& cmdBuffer, const utils::RefList<TimelineSemaphore, WaitCount>& waitSemaphores,
+        const std::span<const VkPipelineStageFlags> waitFlags, const std::span<const uint64_t> waitValues,
+        const utils::RefList<TimelineSemaphore, SignalCount>& signalSemaphores,
+        const std::span<const uint64_t> signalValues, const Fence& fence = defaultFenceInitializer()) const
+    {
+        return submit(
+            cmdBuffer, waitSemaphores.span(), waitFlags, waitValues, signalSemaphores.span(), signalValues,
+            fence);
+    }
     VkResult submit(
         const CommandBuffer& cmdBuffer,
-        const std::span<std::reference_wrapper<TimelineSemaphore>>& waitSemaphores,
-        const std::span<VkPipelineStageFlags>& waitFlags, const std::span<uint64_t>& waitValues,
-        const std::span<std::reference_wrapper<TimelineSemaphore>>& signalSemaphores,
-        const std::span<uint64_t>& signalValues, const Fence& fence) const;
+        const std::span<const std::reference_wrapper<TimelineSemaphore>> waitSemaphores,
+        const std::span<const VkPipelineStageFlags> waitFlags, const std::span<const uint64_t> waitValues,
+        const std::span<const std::reference_wrapper<TimelineSemaphore>> signalSemaphores,
+        const std::span<const uint64_t> signalValues, const Fence& fence = defaultFenceInitializer()) const;
+
     VkResult submit(
-        const VkCommandBuffer cmdBuffer, const std::span<VkSemaphore>& waitSemaphores,
-        const std::span<VkPipelineStageFlags>& waitFlags, const std::span<uint64_t>& waitValues,
-        const std::span<VkSemaphore>& signalSemaphores, const std::span<uint64_t>& signalValues,
-        const VkFence = VK_NULL_HANDLE) const;
+        const VkCommandBuffer cmdBuffer, const std::span<const VkSemaphore> waitSemaphores,
+        const std::span<const VkPipelineStageFlags> waitFlags, const std::span<const uint64_t> waitValues,
+        const std::span<const VkSemaphore> signalSemaphores, const std::span<const uint64_t> signalValues,
+        const VkFence fence = VK_NULL_HANDLE) const;
+
+    // -------------------------------------------------------------------------------------------------------
+    // ----------------------------------- Present -----------------------------------------------------------
+    // -------------------------------------------------------------------------------------------------------
 
     VkResult present(
         const Swapchain& swapchain, const Semaphore& waitSemaphore, const uint32_t imageIndex) const;
+
+    template <size_t N>
     VkResult present(
-        const VkSwapchainKHR swapchain, const VkSemaphore waitSemaphore, const uint32_t imageIndex) const;
+        const Swapchain& swapchain, const utils::RefList<Semaphore, N>& waitSemaphores,
+        const uint32_t imageIndex) const
+    {
+        return present(swapchain, waitSemaphores.span(), imageIndex);
+    }
+    VkResult present(
+        const Swapchain& swapchain, const std::span<const std::reference_wrapper<Semaphore>> waitSemaphores,
+        const uint32_t imageIndex) const;
 
     VkResult present(
-        const Swapchain& swapchain, const std::span<std::reference_wrapper<Semaphore>>& waitSemaphores,
-        const uint32_t imageIndex) const;
+        const VkSwapchainKHR swapchain, const VkSemaphore waitSemaphore, const uint32_t imageIndex) const;
     VkResult present(
-        const VkSwapchainKHR& swapchain, const std::span<VkSemaphore>& waitSemaphores,
+        const VkSwapchainKHR& swapchain, const std::span<const VkSemaphore> waitSemaphores,
         const uint32_t imageIndex) const;
+
+    // -------------------------------------------------------------------------------------------------------
 
     VkResult waitIdle() const { return vk->vkQueueWaitIdle(queue_); }
 
   private:
     friend class Device;
+
     const VolkDeviceTable* vk;
 
     QueueUsageFlags flags_{0};
@@ -140,5 +183,7 @@ class Queue
 
     VkPhysicalDevice physicalDevice_{VK_NULL_HANDLE};
     VkQueue queue_{VK_NULL_HANDLE};
+
+    static const Fence& defaultFenceInitializer();
 };
 } // namespace vkw

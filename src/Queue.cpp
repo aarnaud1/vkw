@@ -29,6 +29,12 @@
 
 namespace vkw
 {
+const Fence& Queue::defaultFenceInitializer()
+{
+    static const Fence emptyFence{};
+    return emptyFence;
+}
+
 bool Queue::supportsPresent(const VkSurfaceKHR surface) const
 {
     if(surface != VK_NULL_HANDLE)
@@ -47,94 +53,18 @@ VkResult Queue::submit(const CommandBuffer& cmdBuffer, const Fence& fence) const
     const auto handle = cmdBuffer.getHandle();
     VkSubmitInfo submitInfo
         = {VK_STRUCTURE_TYPE_SUBMIT_INFO, nullptr, 0, nullptr, nullptr, 1, &(handle), 0, nullptr};
-    return vk->vkQueueSubmit(queue_, 1, &submitInfo, fence.getHandle());
+    return vk->vkQueueSubmit(
+        queue_, 1, &submitInfo, fence.initialized() ? fence.getHandle() : VK_NULL_HANDLE);
 }
 
 // -----------------------------------------------------------------------------------------------------------
-
-VkResult Queue::submit(
-    const CommandBuffer& cmdBuffer, const std::span<std::reference_wrapper<Semaphore>>& waitSemaphores,
-    const std::span<VkPipelineStageFlags>& waitFlags,
-    const std::span<std::reference_wrapper<Semaphore>>& signalSemaphores) const
-{
-    auto waitSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(waitSemaphores.size());
-    auto signalSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(signalSemaphores.size());
-
-    size_t waitSemaphoreIndex = 0;
-    for(const auto& waitSemaphore : waitSemaphores)
-    {
-        waitSemaphoreValues[waitSemaphoreIndex++] = waitSemaphore.get().getHandle();
-    }
-
-    size_t signalSemaphoreIndex = 0;
-    for(const auto& signalSemaphore : signalSemaphores)
-    {
-        signalSemaphoreValues[signalSemaphoreIndex++] = signalSemaphore.get().getHandle();
-    }
-
-    return submit(
-        cmdBuffer.getHandle(), waitSemaphoreValues, waitFlags, signalSemaphoreValues, VK_NULL_HANDLE);
-}
-
-VkResult Queue::submit(
-    const CommandBuffer& cmdBuffer, const std::span<std::reference_wrapper<Semaphore>>& waitSemaphores,
-    const std::span<VkPipelineStageFlags>& waitFlags,
-    const std::span<std::reference_wrapper<Semaphore>>& signalSemaphores, const Fence& fence) const
-{
-    auto waitSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(waitSemaphores.size());
-    auto signalSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(signalSemaphores.size());
-
-    size_t waitSemaphoreIndex = 0;
-    for(const auto& waitSemaphore : waitSemaphores)
-    {
-        waitSemaphoreValues[waitSemaphoreIndex++] = waitSemaphore.get().getHandle();
-    }
-
-    size_t signalSemaphoreIndex = 0;
-    for(const auto& signalSemaphore : signalSemaphores)
-    {
-        signalSemaphoreValues[signalSemaphoreIndex++] = signalSemaphore.get().getHandle();
-    }
-
-    return submit(
-        cmdBuffer.getHandle(), waitSemaphoreValues, waitFlags, signalSemaphoreValues, fence.getHandle());
-}
-
-VkResult Queue::submit(
-    const VkCommandBuffer cmdBuffer, const std::span<VkSemaphore>& waitSemaphores,
-    const std::span<VkPipelineStageFlags>& waitFlags, const std::span<VkSemaphore>& signalSemaphores,
-    const VkFence fence) const
-{
-    VKW_ASSERT(waitFlags.size() == waitSemaphores.size());
-
-    VkSubmitInfo submitInfo
-        = {VK_STRUCTURE_TYPE_SUBMIT_INFO,
-           nullptr,
-           static_cast<uint32_t>(waitSemaphores.size()),
-           waitSemaphores.data(),
-           waitFlags.data(),
-           1,
-           &(cmdBuffer),
-           static_cast<uint32_t>(signalSemaphores.size()),
-           signalSemaphores.data()};
-    return vk->vkQueueSubmit(queue_, 1, &submitInfo, fence);
-}
-
-// -----------------------------------------------------------------------------------------------------------
-VkResult Queue::submit(
-    const CommandBuffer& cmdBuffer, const TimelineSemaphore& semaphore, const VkPipelineStageFlags waitFlags,
-    const uint64_t waitValue, const uint64_t signalValue) const
-{
-    return submit(
-        cmdBuffer.getHandle(), semaphore.getHandle(), waitFlags, waitValue, signalValue, VK_NULL_HANDLE);
-}
-
 VkResult Queue::submit(
     const CommandBuffer& cmdBuffer, const TimelineSemaphore& semaphore, const VkPipelineStageFlags waitFlags,
     const uint64_t waitValue, const uint64_t signalValue, const Fence& fence) const
 {
     return submit(
-        cmdBuffer.getHandle(), semaphore.getHandle(), waitFlags, waitValue, signalValue, fence.getHandle());
+        cmdBuffer.getHandle(), semaphore.getHandle(), waitFlags, waitValue, signalValue,
+        fence.initialized() ? fence.getHandle() : VK_NULL_HANDLE);
 }
 
 VkResult Queue::submit(
@@ -167,11 +97,58 @@ VkResult Queue::submit(
 // -----------------------------------------------------------------------------------------------------------
 
 VkResult Queue::submit(
+    const CommandBuffer& cmdBuffer, const std::span<const std::reference_wrapper<Semaphore>> waitSemaphores,
+    const std::span<const VkPipelineStageFlags> waitFlags,
+    const std::span<const std::reference_wrapper<Semaphore>> signalSemaphores, const Fence& fence) const
+{
+    auto waitSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(waitSemaphores.size());
+    auto signalSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(signalSemaphores.size());
+
+    size_t waitSemaphoreIndex = 0;
+    for(const auto& waitSemaphore : waitSemaphores)
+    {
+        waitSemaphoreValues[waitSemaphoreIndex++] = waitSemaphore.get().getHandle();
+    }
+
+    size_t signalSemaphoreIndex = 0;
+    for(const auto& signalSemaphore : signalSemaphores)
+    {
+        signalSemaphoreValues[signalSemaphoreIndex++] = signalSemaphore.get().getHandle();
+    }
+
+    return submit(
+        cmdBuffer.getHandle(), waitSemaphoreValues, waitFlags, signalSemaphoreValues,
+        fence.initialized() ? fence.getHandle() : VK_NULL_HANDLE);
+}
+
+VkResult Queue::submit(
+    const VkCommandBuffer cmdBuffer, const std::span<const VkSemaphore> waitSemaphores,
+    const std::span<const VkPipelineStageFlags> waitFlags,
+    const std::span<const VkSemaphore> signalSemaphores, const VkFence fence) const
+{
+    VKW_ASSERT(waitFlags.size() == waitSemaphores.size());
+
+    VkSubmitInfo submitInfo
+        = {VK_STRUCTURE_TYPE_SUBMIT_INFO,
+           nullptr,
+           static_cast<uint32_t>(waitSemaphores.size()),
+           waitSemaphores.data(),
+           waitFlags.data(),
+           1,
+           &(cmdBuffer),
+           static_cast<uint32_t>(signalSemaphores.size()),
+           signalSemaphores.data()};
+    return vk->vkQueueSubmit(queue_, 1, &submitInfo, fence);
+}
+
+// -----------------------------------------------------------------------------------------------------------
+
+VkResult Queue::submit(
     const CommandBuffer& cmdBuffer,
-    const std::span<std::reference_wrapper<TimelineSemaphore>>& waitSemaphores,
-    const std::span<VkPipelineStageFlags>& waitFlags, const std::span<uint64_t>& waitValues,
-    const std::span<std::reference_wrapper<TimelineSemaphore>>& signalSemaphores,
-    const std::span<uint64_t>& signalValues) const
+    const std::span<const std::reference_wrapper<TimelineSemaphore>> waitSemaphores,
+    const std::span<const VkPipelineStageFlags> waitFlags, const std::span<const uint64_t> waitValues,
+    const std::span<const std::reference_wrapper<TimelineSemaphore>> signalSemaphores,
+    const std::span<const uint64_t> signalValues, const Fence& fence) const
 {
     auto waitSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(waitSemaphores.size());
     auto signalSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(signalSemaphores.size());
@@ -190,43 +167,18 @@ VkResult Queue::submit(
 
     return submit(
         cmdBuffer.getHandle(), waitSemaphoreValues, waitFlags, waitValues, signalSemaphoreValues,
-        signalValues, VK_NULL_HANDLE);
+        signalValues, fence.initialized() ? fence.getHandle() : VK_NULL_HANDLE);
 }
 
 VkResult Queue::submit(
-    const CommandBuffer& cmdBuffer,
-    const std::span<std::reference_wrapper<TimelineSemaphore>>& waitSemaphores,
-    const std::span<VkPipelineStageFlags>& waitFlags, const std::span<uint64_t>& waitValues,
-    const std::span<std::reference_wrapper<TimelineSemaphore>>& signalSemaphores,
-    const std::span<uint64_t>& signalValues, const Fence& fence) const
-{
-    auto waitSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(waitSemaphores.size());
-    auto signalSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(signalSemaphores.size());
-
-    size_t waitSemaphoreIndex = 0;
-    for(const auto& waitSemaphore : waitSemaphores)
-    {
-        waitSemaphoreValues[waitSemaphoreIndex++] = waitSemaphore.get().getHandle();
-    }
-
-    size_t signalSemaphoreIndex = 0;
-    for(const auto& signalSemaphore : signalSemaphores)
-    {
-        signalSemaphoreValues[signalSemaphoreIndex++] = signalSemaphore.get().getHandle();
-    }
-
-    return submit(
-        cmdBuffer.getHandle(), waitSemaphoreValues, waitFlags, waitValues, signalSemaphoreValues,
-        signalValues, fence.getHandle());
-}
-
-VkResult Queue::submit(
-    const VkCommandBuffer cmdBuffer, const std::span<VkSemaphore>& waitSemaphores,
-    const std::span<VkPipelineStageFlags>& waitFlags, const std::span<uint64_t>& waitValues,
-    const std::span<VkSemaphore>& signalSemaphores, const std::span<uint64_t>& signalValues,
+    const VkCommandBuffer cmdBuffer, const std::span<const VkSemaphore> waitSemaphores,
+    const std::span<const VkPipelineStageFlags> waitFlags, const std::span<const uint64_t> waitValues,
+    const std::span<const VkSemaphore> signalSemaphores, const std::span<const uint64_t> signalValues,
     const VkFence fence) const
 {
-    VKW_ASSERT(waitFlags.size() == waitValues.size());
+    VKW_ASSERT(waitFlags.size() == waitSemaphores.size());
+    VKW_ASSERT(waitValues.size() == waitSemaphores.size());
+    VKW_ASSERT(signalValues.size() == signalSemaphores.size());
 
     VkTimelineSemaphoreSubmitInfo semaphoreSubmitInfo = {};
     semaphoreSubmitInfo.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO;
@@ -258,6 +210,19 @@ VkResult Queue::present(
 }
 
 VkResult Queue::present(
+    const Swapchain& swapchain, const std::span<const std::reference_wrapper<Semaphore>> waitSemaphores,
+    const uint32_t imageIndex) const
+{
+    auto waitSemaphoreValues = utils::ScopedAllocator::allocateArray<VkSemaphore>(waitSemaphores.size());
+    for(size_t index = 0; index < waitSemaphores.size(); ++index)
+    {
+        waitSemaphoreValues[index] = waitSemaphores[index].get().getHandle();
+    }
+
+    return present(swapchain.getHandle(), waitSemaphoreValues, imageIndex);
+}
+
+VkResult Queue::present(
     const VkSwapchainKHR swapchain, const VkSemaphore waitSemaphore, const uint32_t imageIndex) const
 {
     VkPresentInfoKHR presentInfo{};
@@ -272,24 +237,8 @@ VkResult Queue::present(
     return vk->vkQueuePresentKHR(queue_, &presentInfo);
 }
 
-// -----------------------------------------------------------------------------------------------------------
-
 VkResult Queue::present(
-    const Swapchain& swapchain, const std::span<std::reference_wrapper<Semaphore>>& waitSemaphores,
-    const uint32_t imageIndex) const
-{
-    std::vector<VkSemaphore> waitSemaphoreValues;
-    waitSemaphoreValues.reserve(waitSemaphores.size());
-    for(const auto& waitSemaphore : waitSemaphores)
-    {
-        waitSemaphoreValues.emplace_back(waitSemaphore.get().getHandle());
-    }
-
-    return present(swapchain.getHandle(), waitSemaphoreValues, imageIndex);
-}
-
-VkResult Queue::present(
-    const VkSwapchainKHR& swapchain, const std::span<VkSemaphore>& waitSemaphores,
+    const VkSwapchainKHR& swapchain, const std::span<const VkSemaphore> waitSemaphores,
     const uint32_t imageIndex) const
 {
     VkPresentInfoKHR presentInfo{};

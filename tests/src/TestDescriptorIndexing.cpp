@@ -25,6 +25,7 @@
 #include "Utils.hpp"
 
 #include <memory>
+#include <vector>
 #include <vkw/high_level/Types.hpp>
 #include <vkw/vkw.hpp>
 
@@ -277,10 +278,7 @@ bool testStorageBufferDescriptorIndexing(
     vkw::DescriptorSet descriptorSet{};
     VKW_CHECK_BOOL_RETURN_FALSE(
         descriptorSet.init(device, descriptorSetLayout, descriptorPool, &descriptorCountAllocateInfo));
-    for(size_t i = 0; i < descriptorCount; ++i)
-    {
-        descriptorSet.bindStorageBuffer(0, static_cast<uint32_t>(i), bufferList[i]);
-    }
+    descriptorSet.bindStorageBuffers(0, 0, bufferList);
 
     vkw::PipelineLayout pipelineLayout{};
     VKW_CHECK_BOOL_RETURN_FALSE(pipelineLayout.init(device, descriptorSetLayout));
@@ -431,10 +429,7 @@ bool testStorageImageDescriptorIndexing(
     vkw::DescriptorSet descriptorSet{};
     VKW_CHECK_BOOL_RETURN_FALSE(
         descriptorSet.init(device, descriptorSetLayout, descriptorPool, &descriptorCountAllocateInfo));
-    for(size_t i = 0; i < descriptorCount; ++i)
-    {
-        descriptorSet.bindStorageImage(0, static_cast<uint32_t>(i), imageViews[i]);
-    }
+    descriptorSet.bindStorageImages(0, 0, imageViews);
 
     vkw::PipelineLayout pipelineLayout{};
     VKW_CHECK_BOOL_RETURN_FALSE(pipelineLayout.init(device, descriptorSetLayout));
@@ -508,10 +503,8 @@ bool testStorageImageDescriptorIndexing(
     float index = 1.0f;
     for(const auto& image : imageList)
     {
-        VKW_CHECK_BOOL_RETURN_FALSE(
-            TestUtils::downloadImage<float>(
-                device, image, imgData.get(), static_cast<uint32_t>(imgSize),
-                static_cast<uint32_t>(imgSize)));
+        VKW_CHECK_BOOL_RETURN_FALSE(TestUtils::downloadImage<float>(
+            device, image, imgData.get(), static_cast<uint32_t>(imgSize), static_cast<uint32_t>(imgSize)));
         VKW_CHECK_BOOL_RETURN_FALSE(
             TestUtils::checkBufferContents<float>(imgData.get(), index, imgSize, imgSize));
         index += 1.0f;
@@ -583,10 +576,7 @@ bool testStorageTexelBufferDescriptorIndexing(
     vkw::DescriptorSet descriptorSet{};
     VKW_CHECK_BOOL_RETURN_FALSE(
         descriptorSet.init(device, descriptorSetLayout, descriptorPool, &descriptorCountAllocateInfo));
-    for(size_t i = 0; i < descriptorCount; ++i)
-    {
-        descriptorSet.bindStorageTexelBuffer(0, static_cast<uint32_t>(i), bufferViews[i]);
-    }
+    descriptorSet.bindStorageTexelBuffers(0, 0, bufferViews);
 
     vkw::PipelineLayout pipelineLayout{};
     VKW_CHECK_BOOL_RETURN_FALSE(pipelineLayout.init(device, descriptorSetLayout));
@@ -720,10 +710,7 @@ bool testUniformBufferDescriptorIndexing(const vkw::Device& device, const size_t
     VKW_CHECK_BOOL_RETURN_FALSE(
         descriptorSet.init(device, descriptorSetLayout, descriptorPool, &descriptorCountAllocateInfo));
     descriptorSet.bindStorageBuffer(0, 0, outputBuffer);
-    for(size_t i = 0; i < descriptorCount; ++i)
-    {
-        descriptorSet.bindUniformBuffer(1, static_cast<uint32_t>(i), bufferList[i]);
-    }
+    descriptorSet.bindUniformBuffers(1, 0, bufferList);
 
     vkw::PipelineLayout pipelineLayout{};
     VKW_CHECK_BOOL_RETURN_FALSE(pipelineLayout.init(device, descriptorSetLayout));
@@ -845,10 +832,7 @@ bool testUniformTexelBufferDescriptorIndexing(const vkw::Device& device, const s
     VKW_CHECK_BOOL_RETURN_FALSE(
         descriptorSet.init(device, descriptorSetLayout, descriptorPool, &descriptorCountAllocateInfo));
     descriptorSet.bindStorageBuffer(0, 0, outputBuffer);
-    for(size_t i = 0; i < descriptorCount; ++i)
-    {
-        descriptorSet.bindUniformTexelBuffer(1, static_cast<uint32_t>(i), bufferViews[i]);
-    }
+    descriptorSet.bindUniformTexelBuffers(1, 0, bufferViews);
 
     vkw::PipelineLayout pipelineLayout{};
     VKW_CHECK_BOOL_RETURN_FALSE(pipelineLayout.init(device, descriptorSetLayout));
@@ -1002,10 +986,7 @@ bool testSampledImageDescriptorIndexing(const vkw::Device& device, const size_t 
         descriptorSet.init(device, descriptorSetLayout, descriptorPool, &descriptorCountAllocateInfo));
     descriptorSet.bindSampler(0, 0, sampler);
     descriptorSet.bindStorageBuffer(1, 0, outputBuffer);
-    for(size_t i = 0; i < descriptorCount; ++i)
-    {
-        descriptorSet.bindSampledImage(2, static_cast<uint32_t>(i), imageViews[i]);
-    }
+    descriptorSet.bindSampledImages(2, 0, imageViews);
 
     vkw::PipelineLayout pipelineLayout{};
     VKW_CHECK_BOOL_RETURN_FALSE(pipelineLayout.init(device, descriptorSetLayout));
@@ -1157,10 +1138,7 @@ bool testCombinedImageSamplerDescriptorIndexing(const vkw::Device& device, const
     VKW_CHECK_BOOL_RETURN_FALSE(
         descriptorSet.init(device, descriptorSetLayout, descriptorPool, &descriptorCountAllocateInfo));
     descriptorSet.bindStorageBuffer(0, 0, outputBuffer);
-    for(size_t i = 0; i < descriptorCount; ++i)
-    {
-        descriptorSet.bindCombinedImageSampler(1, static_cast<uint32_t>(i), sampler, imageViews[i]);
-    }
+    descriptorSet.bindCombinedImageSamplers(1, 0, sampler, imageViews);
 
     vkw::PipelineLayout pipelineLayout{};
     VKW_CHECK_BOOL_RETURN_FALSE(pipelineLayout.init(device, descriptorSetLayout));

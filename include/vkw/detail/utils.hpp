@@ -22,9 +22,13 @@
 
 #pragma once
 
+#include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 #include <volk.h>
 
@@ -513,6 +517,29 @@ namespace utils
 
         Log() = default;
     };
+
+    template <typename T, size_t N>
+    class RefList final
+    {
+        static_assert(N > 0);
+
+        using Reference = std::reference_wrapper<T>;
+
+      public:
+        template <typename... Us>
+            requires(sizeof...(Us) + 1 == N && (std::is_same_v<T, Us> && ...))
+        constexpr explicit RefList(T& first, Us&... rest) noexcept
+            : references_{std::ref(first), std::ref(rest)...}
+        {}
+
+        constexpr std::span<const Reference, N> span() const noexcept { return references_; }
+
+      private:
+        std::array<Reference, N> references_;
+    };
+
+    template <typename T, typename... Us>
+    RefList(T&, Us&...) -> RefList<T, 1 + sizeof...(Us)>;
 
     /// Utility class to allocate small temporary arrays without heap allocation.
     template <typename T, typename Allocator>

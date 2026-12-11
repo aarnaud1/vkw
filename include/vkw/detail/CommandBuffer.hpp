@@ -36,7 +36,9 @@
 #include "vkw/detail/RenderingAttachment.hpp"
 #include "vkw/detail/Synchronization.hpp"
 #include "vkw/detail/TopLevelAS.hpp"
+#include "vkw/detail/utils.hpp"
 
+#include <array>
 #include <functional>
 #include <span>
 
@@ -75,7 +77,7 @@ class CommandBuffer
     // -------------------------------------------------------------------------------------------------------
 
     const CommandBuffer& copyBuffer(
-        const BaseBuffer& src, const BaseBuffer& dst, const std::span<VkBufferCopy>& regions) const;
+        const BaseBuffer& src, const BaseBuffer& dst, const std::span<const VkBufferCopy> regions) const;
     const CommandBuffer& copyBuffer(const BaseBuffer& src, const BaseBuffer& dst) const;
 
     const CommandBuffer& fillBuffer(
@@ -86,14 +88,14 @@ class CommandBuffer
         const VkBufferImageCopy& region) const;
     const CommandBuffer& copyBufferToImage(
         const BaseBuffer& buffer, const BaseImage& image, VkImageLayout dstLayout,
-        const std::span<VkBufferImageCopy>& regions) const;
+        const std::span<const VkBufferImageCopy> regions) const;
 
     const CommandBuffer& copyImageToBuffer(
         const BaseImage& image, VkImageLayout srcLayout, const BaseBuffer& buffer,
         const VkBufferImageCopy& region) const;
     const CommandBuffer& copyImageToBuffer(
         const BaseImage& image, VkImageLayout srcLayout, const BaseBuffer& buffer,
-        const std::span<VkBufferImageCopy>& regions) const;
+        const std::span<const VkBufferImageCopy> regions) const;
 
     const CommandBuffer& blitImage(
         const BaseImage& src, const VkImageLayout srcLayout, const BaseImage& dst,
@@ -104,11 +106,11 @@ class CommandBuffer
         const VkImageBlit region, const VkFilter filter = VK_FILTER_LINEAR) const;
     const CommandBuffer& blitImage(
         const BaseImage& src, const VkImageLayout srcLayout, const BaseImage& dst,
-        const VkImageLayout dstLayout, const std::span<VkImageBlit>& regions,
+        const VkImageLayout dstLayout, const std::span<const VkImageBlit> regions,
         const VkFilter filter = VK_FILTER_LINEAR) const;
     const CommandBuffer& blitImage(
         const VkImage src, const VkImageLayout srcLayout, const VkImage dst, const VkImageLayout dstLayout,
-        const std::span<VkImageBlit>& regions, const VkFilter filter = VK_FILTER_LINEAR) const;
+        const std::span<const VkImageBlit> regions, const VkFilter filter = VK_FILTER_LINEAR) const;
 
     // -------------------------------------------------------------------------------------------------------
     // ----------------------------------- Pipeline barriers -------------------------------------------------
@@ -125,16 +127,16 @@ class CommandBuffer
 
     const CommandBuffer& memoryBarriers(
         const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
-        const std::span<VkMemoryBarrier> barriers) const;
+        const std::span<const VkMemoryBarrier> barriers) const;
     const CommandBuffer& memoryBarriers(
         const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
         const std::initializer_list<std::reference_wrapper<VkMemoryBarrier>> barriers) const;
     const CommandBuffer& memoryBarriers(
-        const VkDependencyFlags flags, const std::span<VkMemoryBarrier2> barriers) const;
+        const VkDependencyFlags flags, const std::span<const VkMemoryBarrier2> barriers) const;
     const CommandBuffer& memoryBarriers(
         const VkDependencyFlags flags,
         const std::initializer_list<std::reference_wrapper<VkMemoryBarrier2>> barriers) const;
-    const CommandBuffer& memoryBarriers(const std::span<VkMemoryBarrier2> barriers) const
+    const CommandBuffer& memoryBarriers(const std::span<const VkMemoryBarrier2> barriers) const
     {
         return memoryBarriers({}, barriers);
     }
@@ -156,16 +158,16 @@ class CommandBuffer
 
     const CommandBuffer& bufferMemoryBarriers(
         const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
-        const std::span<VkBufferMemoryBarrier> barriers) const;
+        const std::span<const VkBufferMemoryBarrier> barriers) const;
     const CommandBuffer& bufferMemoryBarriers(
         const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
         const std::initializer_list<std::reference_wrapper<VkBufferMemoryBarrier>> barriers) const;
     const CommandBuffer& bufferMemoryBarriers(
-        const VkDependencyFlags flags, const std::span<VkBufferMemoryBarrier2> barriers) const;
+        const VkDependencyFlags flags, const std::span<const VkBufferMemoryBarrier2> barriers) const;
     const CommandBuffer& bufferMemoryBarriers(
         const VkDependencyFlags flags,
         const std::initializer_list<std::reference_wrapper<VkBufferMemoryBarrier2>> barriers) const;
-    const CommandBuffer& bufferMemoryBarrier(const std::span<VkBufferMemoryBarrier2> barriers) const
+    const CommandBuffer& bufferMemoryBarrier(const std::span<const VkBufferMemoryBarrier2> barriers) const
     {
         return bufferMemoryBarriers({}, barriers);
     }
@@ -187,16 +189,16 @@ class CommandBuffer
 
     const CommandBuffer& imageMemoryBarriers(
         const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
-        const std::span<VkImageMemoryBarrier> barriers) const;
+        const std::span<const VkImageMemoryBarrier> barriers) const;
     const CommandBuffer& imageMemoryBarriers(
         const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
         const std::initializer_list<std::reference_wrapper<VkImageMemoryBarrier>> barriers) const;
     const CommandBuffer& imageMemoryBarriers(
-        const VkDependencyFlags flags, const std::span<VkImageMemoryBarrier2> barriers) const;
+        const VkDependencyFlags flags, const std::span<const VkImageMemoryBarrier2> barriers) const;
     const CommandBuffer& imageMemoryBarriers(
         const VkDependencyFlags flags,
         const std::initializer_list<std::reference_wrapper<VkImageMemoryBarrier2>> barriers) const;
-    const CommandBuffer& imageMemoryBarriers(const std::span<VkImageMemoryBarrier2> barriers) const
+    const CommandBuffer& imageMemoryBarriers(const std::span<const VkImageMemoryBarrier2> barriers) const
     {
         return imageMemoryBarriers({}, barriers);
     }
@@ -208,27 +210,27 @@ class CommandBuffer
 
     const CommandBuffer& pipelineBarrier(
         const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
-        const std::span<VkMemoryBarrier> memoryBarriers,
-        const std::span<VkBufferMemoryBarrier> bufferMemoryBarriers,
-        const std::span<VkImageMemoryBarrier> imageMemoryBarriers) const;
+        const std::span<const VkMemoryBarrier> memoryBarriers,
+        const std::span<const VkBufferMemoryBarrier> bufferMemoryBarriers,
+        const std::span<const VkImageMemoryBarrier> imageMemoryBarriers) const;
     const CommandBuffer& pipelineBarrier(
         const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
         const std::initializer_list<std::reference_wrapper<VkMemoryBarrier>> memoryBarriers,
         const std::initializer_list<std::reference_wrapper<VkBufferMemoryBarrier>> bufferMemoryBarriers,
         const std::initializer_list<std::reference_wrapper<VkImageMemoryBarrier>> imageMemoryBarriers) const;
     const CommandBuffer& pipelineBarrier(
-        const VkDependencyFlags flags, const std::span<VkMemoryBarrier2> memoryBarriers,
-        const std::span<VkBufferMemoryBarrier2> bufferMemoryBarriers,
-        const std::span<VkImageMemoryBarrier2> imageMemoryBarriers) const;
+        const VkDependencyFlags flags, const std::span<const VkMemoryBarrier2> memoryBarriers,
+        const std::span<const VkBufferMemoryBarrier2> bufferMemoryBarriers,
+        const std::span<const VkImageMemoryBarrier2> imageMemoryBarriers) const;
     const CommandBuffer& pipelineBarrier(
         const VkDependencyFlags flags,
         const std::initializer_list<std::reference_wrapper<VkMemoryBarrier2>> memoryBarriers,
         const std::initializer_list<std::reference_wrapper<VkBufferMemoryBarrier2>> bufferMemoryBarriers,
         const std::initializer_list<std::reference_wrapper<VkImageMemoryBarrier2>> imageMemoryBarriers) const;
     const CommandBuffer& pipelineBarrier(
-        const std::span<VkMemoryBarrier2> memoryBarriers,
-        const std::span<VkBufferMemoryBarrier2> bufferMemoryBarriers,
-        const std::span<VkImageMemoryBarrier2> imageMemoryBarriers) const
+        const std::span<const VkMemoryBarrier2> memoryBarriers,
+        const std::span<const VkBufferMemoryBarrier2> bufferMemoryBarriers,
+        const std::span<const VkImageMemoryBarrier2> imageMemoryBarriers) const
     {
         return pipelineBarrier({}, memoryBarriers, bufferMemoryBarriers, imageMemoryBarriers);
     }
@@ -247,9 +249,10 @@ class CommandBuffer
     const CommandBuffer& setEvent(const Event& event, const VkPipelineStageFlags flags) const;
 
     const CommandBuffer& setEvent(
-        const Event& event, const VkDependencyFlags flags, const std::span<VkMemoryBarrier2> memoryBarriers,
-        const std::span<VkBufferMemoryBarrier2> bufferMemoryBarriers,
-        const std::span<VkImageMemoryBarrier2> imageMemoryBarriers) const;
+        const Event& event, const VkDependencyFlags flags,
+        const std::span<const VkMemoryBarrier2> memoryBarriers,
+        const std::span<const VkBufferMemoryBarrier2> bufferMemoryBarriers,
+        const std::span<const VkImageMemoryBarrier2> imageMemoryBarriers) const;
     const CommandBuffer& setEvent(
         const Event& event, const VkDependencyFlags flags,
         const std::initializer_list<std::reference_wrapper<VkMemoryBarrier2>> memoryBarriers,
@@ -258,9 +261,9 @@ class CommandBuffer
 
     const CommandBuffer& waitEvent(
         const Event& event, const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
-        const std::span<VkMemoryBarrier> memoryBarriers,
-        const std::span<VkBufferMemoryBarrier> bufferMemoryBarriers,
-        const std::span<VkImageMemoryBarrier> imageMemoryBarriers) const;
+        const std::span<const VkMemoryBarrier> memoryBarriers,
+        const std::span<const VkBufferMemoryBarrier> bufferMemoryBarriers,
+        const std::span<const VkImageMemoryBarrier> imageMemoryBarriers) const;
     const CommandBuffer& waitEvent(
         const Event& event, const VkPipelineStageFlags srcFlags, const VkPipelineStageFlags dstFlags,
         const std::initializer_list<std::reference_wrapper<VkMemoryBarrier>> memoryBarriers,
@@ -268,9 +271,10 @@ class CommandBuffer
         const std::initializer_list<std::reference_wrapper<VkImageMemoryBarrier>> imageMemoryBarriers) const;
 
     const CommandBuffer& waitEvent(
-        const Event& event, const VkDependencyFlags flags, const std::span<VkMemoryBarrier2> memoryBarriers,
-        const std::span<VkBufferMemoryBarrier2> bufferMemoryBarriers,
-        const std::span<VkImageMemoryBarrier2> imageMemoryBarriers) const;
+        const Event& event, const VkDependencyFlags flags,
+        const std::span<const VkMemoryBarrier2> memoryBarriers,
+        const std::span<const VkBufferMemoryBarrier2> bufferMemoryBarriers,
+        const std::span<const VkImageMemoryBarrier2> imageMemoryBarriers) const;
     const CommandBuffer& waitEvent(
         const Event& event, const VkDependencyFlags flags,
         const std::initializer_list<std::reference_wrapper<VkMemoryBarrier2>> memoryBarriers,
@@ -283,8 +287,25 @@ class CommandBuffer
 
     const CommandBuffer& bindDescriptorBuffer(const BaseBuffer& buffer) const;
 
+    template <typename T, size_t N>
+    const CommandBuffer& bindDescriptorBuffers(const utils::RefList<T, N>& buffers) const
+    {
+        std::array<VkDescriptorBufferBindingInfoEXT, N> bindingInfos{};
+        size_t bindingIndex = 0;
+        for(const auto& buffer : buffers.span())
+        {
+            auto& bindingInfo = bindingInfos[bindingIndex++];
+            bindingInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_BUFFER_BINDING_INFO_EXT;
+            bindingInfo.pNext = nullptr;
+            bindingInfo.address = buffer.get().deviceAddress();
+            bindingInfo.usage = buffer.get().usage();
+        }
+        device_->vk().vkCmdBindDescriptorBuffersEXT(
+            commandBuffer_, static_cast<uint32_t>(bindingInfos.size()), bindingInfos.data());
+        return *this;
+    }
     const CommandBuffer& bindDescriptorBuffers(
-        const std::span<std::reference_wrapper<BaseBuffer>> buffers) const;
+        const std::span<const std::reference_wrapper<BaseBuffer>> buffers) const;
     const CommandBuffer& bindDescriptorBuffers(
         const std::initializer_list<std::reference_wrapper<BaseBuffer>> buffers) const;
 
@@ -315,19 +336,33 @@ class CommandBuffer
         const PipelineLayout& pipelineLayout, const uint32_t firstSet,
         const VkDescriptorSet descriptorSet) const;
 
+    template <typename T, size_t N>
     const CommandBuffer& bindComputeDescriptorSets(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet,
-        const std::vector<std::reference_wrapper<DescriptorSet>>& descriptorSets) const;
+        const utils::RefList<T, N>& descriptorSets) const
+    {
+        std::array<VkDescriptorSet, N> descriptorSetHandles{};
+        size_t descriptorIndex = 0;
+        for(const auto& descriptorSet : descriptorSets.span())
+        {
+            descriptorSetHandles[descriptorIndex++] = descriptorSet.get().getHandle();
+        }
+        return bindComputeDescriptorSets(pipelineLayout, firstSet, descriptorSetHandles);
+    }
     const CommandBuffer& bindComputeDescriptorSets(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet,
-        const std::span<VkDescriptorSet>& descriptorSets) const;
+        const std::span<const std::reference_wrapper<DescriptorSet>> descriptorSets) const;
+    const CommandBuffer& bindComputeDescriptorSets(
+        const PipelineLayout& pipelineLayout, const uint32_t firstSet,
+        const std::span<const VkDescriptorSet> descriptorSets) const;
 
     const CommandBuffer& setComputeDescriptorBufferOffsets(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet, const uint32_t bufferIndex,
         const VkDeviceSize bufferOffset) const;
     const CommandBuffer& setComputeDescriptorBufferOffsets(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet, const uint32_t count,
-        const std::vector<uint32_t>& bufferIndices, const std::vector<VkDeviceSize>& bufferOffsets) const;
+        const std::span<const uint32_t> bufferIndices,
+        const std::span<const VkDeviceSize> bufferOffsets) const;
 
     const CommandBuffer& dispatch(uint32_t x, uint32_t y = 1, uint32_t z = 1) const;
     const CommandBuffer& dispatchIndirect(
@@ -393,16 +428,16 @@ class CommandBuffer
         const RenderingAttachment& colorAttachment, const VkRect2D renderArea, const uint32_t viewMask = 0,
         const uint32_t layerCount = 1, const VkRenderingFlags flags = 0) const;
     const CommandBuffer& beginRendering(
-        const std::span<RenderingAttachment>& colorAttachments, const VkRect2D renderArea,
+        const std::span<const RenderingAttachment> colorAttachments, const VkRect2D renderArea,
         const uint32_t viewMask = 0, const uint32_t layerCount = 1, const VkRenderingFlags flags = 0) const;
     const CommandBuffer& beginRendering(
         RenderingAttachment& colorAttachment, RenderingAttachment& depthStencilAttachment,
         const VkRect2D renderArea, const uint32_t viewMask = 0, const uint32_t layerCount = 1,
         const VkRenderingFlags flags = 0) const;
     const CommandBuffer& beginRendering(
-        const std::span<RenderingAttachment>& colorAttachments, RenderingAttachment& depthStencilAttachment,
-        const VkRect2D renderArea, const uint32_t viewMask = 0, const uint32_t layerCount = 1,
-        const VkRenderingFlags flags = 0) const;
+        const std::span<const RenderingAttachment> colorAttachments,
+        RenderingAttachment& depthStencilAttachment, const VkRect2D renderArea, const uint32_t viewMask = 0,
+        const uint32_t layerCount = 1, const VkRenderingFlags flags = 0) const;
 
     const CommandBuffer& endRendering() const;
 
@@ -417,31 +452,47 @@ class CommandBuffer
 
     const CommandBuffer& bindGraphicsDescriptorSets(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet,
-        const std::vector<std::reference_wrapper<DescriptorSet>>& descriptorSets) const;
-    const CommandBuffer& bindGraphicsDescriptorSets(
-        const PipelineLayout& pipelineLayout, const uint32_t firstSet,
         const DescriptorSet& descriptorSet) const
     {
         return bindGraphicsDescriptorSet(pipelineLayout, firstSet, descriptorSet);
+    }
+
+    template <typename T, size_t N>
+    const CommandBuffer& bindGraphicsDescriptorSets(
+        const PipelineLayout& pipelineLayout, const uint32_t firstSet,
+        const utils::RefList<T, N>& descriptorSets) const
+    {
+        std::array<VkDescriptorSet, N> descriptorSetHandles{};
+        size_t descriptorIndex = 0;
+        for(const auto& descriptorSet : descriptorSets.span())
+        {
+            descriptorSetHandles[descriptorIndex++] = descriptorSet.get().getHandle();
+        }
+        return bindGraphicsDescriptorSets(pipelineLayout, firstSet, descriptorSetHandles);
     }
     template <typename... Args>
     const CommandBuffer& bindGraphicsDescriptorSet(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet, const DescriptorSet& descriptorSet,
         Args&&... args) const
     {
-        bindGraphicsDescriptorSets(pipelineLayout, firstSet, descriptorSet);
-        return bindGraphicsDescriptorSets(pipelineLayout, firstSet + 1, std::forward<Args>(args)...);
+        const std::array<VkDescriptorSet, 1 + sizeof...(Args)> descriptorSetHandles{
+            descriptorSet.getHandle(), args.getHandle()...};
+        return bindGraphicsDescriptorSets(pipelineLayout, firstSet, descriptorSetHandles);
     }
     const CommandBuffer& bindGraphicsDescriptorSets(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet,
-        const std::span<VkDescriptorSet>& descriptorSets) const;
+        const std::span<const std::reference_wrapper<DescriptorSet>> descriptorSets) const;
+    const CommandBuffer& bindGraphicsDescriptorSets(
+        const PipelineLayout& pipelineLayout, const uint32_t firstSet,
+        const std::span<const VkDescriptorSet> descriptorSets) const;
 
     const CommandBuffer& setGraphicsDescriptorBufferOffsets(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet, const uint32_t bufferIndex,
         const VkDeviceSize bufferOffset) const;
     const CommandBuffer& setGraphicsDescriptorBufferOffsets(
         const PipelineLayout& pipelineLayout, const uint32_t firstSet, const uint32_t count,
-        const std::vector<uint32_t>& bufferIndices, const std::vector<VkDeviceSize>& bufferOffsets) const;
+        const std::span<const uint32_t> bufferIndices,
+        const std::span<const VkDeviceSize> bufferOffsets) const;
 
     const CommandBuffer& pushGraphicsSamplerDescriptor(
         const PipelineLayout& pipelineLayout, const uint32_t set, const uint32_t binding,
@@ -495,11 +546,13 @@ class CommandBuffer
         const float offX, const float offY, const float width, const float height,
         const float minDepth = 0.0f, const float maxDepth = 1.0f) const;
     const CommandBuffer& setViewport(const VkViewport& viewport) const;
-    const CommandBuffer& setViewport(const std::span<VkViewport>& viewports, const uint32_t offset = 0) const;
+    const CommandBuffer& setViewport(
+        const std::span<const VkViewport> viewports, const uint32_t offset = 0) const;
 
     const CommandBuffer& setScissor(const VkOffset2D& offset, const VkExtent2D& extent) const;
     const CommandBuffer& setScissor(const VkRect2D& scissor) const;
-    const CommandBuffer& setScissor(const std::span<VkRect2D>& scissors, const uint32_t offset = 0) const;
+    const CommandBuffer& setScissor(
+        const std::span<const VkRect2D> scissors, const uint32_t offset = 0) const;
 
     const CommandBuffer& setLineWidth(const float lineWidth) const;
 
@@ -524,9 +577,9 @@ class CommandBuffer
 
     const CommandBuffer& setPrimitiveTopology(const VkPrimitiveTopology topology) const;
 
-    const CommandBuffer& setViewportWithCount(const std::span<VkViewport>& viewports) const;
+    const CommandBuffer& setViewportWithCount(const std::span<const VkViewport> viewports) const;
 
-    const CommandBuffer& setScissorWithCount(const std::span<VkRect2D>& scissors) const;
+    const CommandBuffer& setScissorWithCount(const std::span<const VkRect2D> scissors) const;
 
     const CommandBuffer& setDepthTestEnable(const VkBool32 depthTestEnable) const;
 
@@ -557,20 +610,41 @@ class CommandBuffer
         const uint32_t firstBinding,
         const std::tuple<const BaseBuffer&, const VkDeviceSize>& bufferData) const
     {
-        const auto& [buffer, size] = bufferData;
-        return bindVertexBuffer(firstBinding, buffer, size);
+        const auto& [buffer, offset] = bufferData;
+        return bindVertexBuffer(firstBinding, buffer, offset);
+    }
+
+    template <typename T, size_t N>
+    const CommandBuffer& bindVertexBuffers(
+        const uint32_t firstBinding, const utils::RefList<T, N>& buffers,
+        const std::span<const VkDeviceSize> byteOffsets) const
+    {
+        VKW_ASSERT(buffers.span().size() == byteOffsets.size());
+        std::array<VkBuffer, N> bufferHandles{};
+        size_t bufferIndex = 0;
+        for(const auto& buffer : buffers.span())
+        {
+            bufferHandles[bufferIndex++] = buffer.get().getHandle();
+        }
+        return bindVertexBuffers(firstBinding, bufferHandles, byteOffsets);
     }
     template <typename... Args>
     const CommandBuffer& bindVertexBuffers(
-        const uint32_t firstBinding, const std::tuple<const BaseBuffer&, const VkDeviceSize>& bufferData,
-        Args&&... args) const
+        const uint32_t firstBinding, const std::tuple<const BaseBuffer&, const VkDeviceSize>& firstBufferData,
+        Args&&... bufferData) const
     {
-        bindVertexBuffers(firstBinding, bufferData);
-        return bindVertexBuffers(firstBinding + 1, std::forward<Args>(args)...);
+        const std::array<VkBuffer, 1 + sizeof...(Args)> buffers{
+            std::get<0>(firstBufferData).getHandle(), std::get<0>(bufferData).getHandle()...};
+        const std::array<VkDeviceSize, 1 + sizeof...(Args)> byteOffsets{
+            std::get<1>(firstBufferData), std::get<1>(bufferData)...};
+        return bindVertexBuffers(firstBinding, buffers, byteOffsets);
     }
     const CommandBuffer& bindVertexBuffers(
-        const uint32_t firstBinding, const std::span<VkBuffer>& buffers,
-        const std::span<VkDeviceSize>& byteOffsets) const;
+        const uint32_t firstBinding, const std::span<const std::reference_wrapper<BaseBuffer>> buffers,
+        const std::span<const VkDeviceSize> byteOffsets) const;
+    const CommandBuffer& bindVertexBuffers(
+        const uint32_t firstBinding, const std::span<const VkBuffer> buffers,
+        const std::span<const VkDeviceSize> byteOffsets) const;
 
     const CommandBuffer& bindIndexBuffer(
         const BaseBuffer& buffer, const VkIndexType indexType, const VkDeviceSize byteOffset = 0) const;
@@ -635,7 +709,7 @@ class CommandBuffer
         TopLevelAccelerationStructure& tlas, const BaseBuffer& scratchBuffer,
         const VkBuildAccelerationStructureFlagsKHR buildFlags = {}) const;
     const CommandBuffer& updateAccelerationStructure(
-        TopLevelAccelerationStructure& tlas, const std::span<VkTransformMatrixKHR>& transforms,
+        TopLevelAccelerationStructure& tlas, const std::span<const VkTransformMatrixKHR> transforms,
         const BaseBuffer& scratchBuffer, const VkBuildAccelerationStructureFlagsKHR buildFlags = {}) const;
 
     ///@todo Implement buildAccelerationStructures()

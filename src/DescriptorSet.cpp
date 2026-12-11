@@ -110,7 +110,8 @@ DescriptorSet& DescriptorSet::bindSampler(
 }
 
 DescriptorSet& DescriptorSet::bindSamplers(
-    const uint32_t binding, const uint32_t index, std::vector<std::reference_wrapper<Sampler>>& samplers)
+    const uint32_t binding, const uint32_t index,
+    const std::span<const std::reference_wrapper<Sampler>> samplers)
 {
     auto samplerList = utils::ScopedAllocator::allocateArray<VkSampler>(samplers.size());
 
@@ -123,7 +124,7 @@ DescriptorSet& DescriptorSet::bindSamplers(
 }
 
 DescriptorSet& DescriptorSet::bindSamplers(
-    const uint32_t binding, const uint32_t index, const std::span<VkSampler>& samplers)
+    const uint32_t binding, const uint32_t index, const std::span<const VkSampler> samplers)
 {
     auto imgInfo = utils::ScopedAllocator::allocateArray<VkDescriptorImageInfo>(samplers.size());
 
@@ -175,8 +176,9 @@ DescriptorSet& DescriptorSet::bindCombinedImageSampler(
 
 DescriptorSet& DescriptorSet::bindCombinedImageSamplers(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<Sampler>>& samplers,
-    const std::vector<std::reference_wrapper<ImageView>>& imageViews, const std::span<VkImageLayout>& layouts)
+    const std::span<const std::reference_wrapper<Sampler>> samplers,
+    const std::span<const std::reference_wrapper<ImageView>> imageViews,
+    const std::span<const VkImageLayout> layouts)
 {
     VKW_ASSERT(samplers.size() == imageViews.size());
 
@@ -200,8 +202,8 @@ DescriptorSet& DescriptorSet::bindCombinedImageSamplers(
 }
 
 DescriptorSet& DescriptorSet::bindCombinedImageSamplers(
-    const uint32_t binding, const uint32_t index, const std::span<VkSampler>& samplers,
-    const std::span<VkImageView>& imageViews, const std::span<VkImageLayout>& layouts)
+    const uint32_t binding, const uint32_t index, const std::span<const VkSampler> samplers,
+    const std::span<const VkImageView> imageViews, const std::span<const VkImageLayout> layouts)
 {
     VKW_ASSERT(samplers.size() == imageViews.size());
     VKW_ASSERT(layouts.empty() || (samplers.size() == layouts.size()));
@@ -254,7 +256,8 @@ DescriptorSet& DescriptorSet::bindSampledImage(
 
 DescriptorSet& DescriptorSet::bindSampledImages(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<ImageView>>& imageViews, const std::span<VkImageLayout>& layouts)
+    const std::span<const std::reference_wrapper<ImageView>> imageViews,
+    const std::span<const VkImageLayout> layouts)
 {
     auto imgViewList = utils::ScopedAllocator::allocateArray<VkImageView>(imageViews.size());
 
@@ -268,8 +271,8 @@ DescriptorSet& DescriptorSet::bindSampledImages(
 }
 
 DescriptorSet& DescriptorSet::bindSampledImages(
-    const uint32_t binding, const uint32_t index, const std::span<VkImageView>& imageViews,
-    const std::span<VkImageLayout>& layouts)
+    const uint32_t binding, const uint32_t index, const std::span<const VkImageView> imageViews,
+    const std::span<const VkImageLayout> layouts)
 {
     VKW_ASSERT(layouts.empty() || (layouts.size() == imageViews.size()));
 
@@ -321,7 +324,8 @@ DescriptorSet& DescriptorSet::bindStorageImage(
 
 DescriptorSet& DescriptorSet::bindStorageImages(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<ImageView>>& imageViews, const std::span<VkImageLayout>& layouts)
+    const std::span<const std::reference_wrapper<ImageView>> imageViews,
+    const std::span<const VkImageLayout> layouts)
 {
     auto imgViewList = utils::ScopedAllocator::allocateArray<VkImageView>(imageViews.size());
 
@@ -335,8 +339,8 @@ DescriptorSet& DescriptorSet::bindStorageImages(
 }
 
 DescriptorSet& DescriptorSet::bindStorageImages(
-    const uint32_t binding, const uint32_t index, const std::span<VkImageView>& imageViews,
-    const std::span<VkImageLayout>& layouts)
+    const uint32_t binding, const uint32_t index, const std::span<const VkImageView> imageViews,
+    const std::span<const VkImageLayout> layouts)
 {
     VKW_ASSERT(layouts.empty() || (layouts.size() == imageViews.size()));
 
@@ -385,7 +389,7 @@ DescriptorSet& DescriptorSet::bindUniformTexelBuffer(
 
 DescriptorSet& DescriptorSet::bindUniformTexelBuffers(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<BufferView>>& bufferViews)
+    const std::span<const std::reference_wrapper<BufferView>> bufferViews)
 {
     auto bufferViewList = utils::ScopedAllocator::allocateArray<VkBufferView>(bufferViews.size());
 
@@ -399,7 +403,7 @@ DescriptorSet& DescriptorSet::bindUniformTexelBuffers(
 }
 
 DescriptorSet& DescriptorSet::bindUniformTexelBuffers(
-    const uint32_t binding, const uint32_t index, const std::span<VkBufferView>& bufferViews)
+    const uint32_t binding, const uint32_t index, const std::span<const VkBufferView> bufferViews)
 {
     VkWriteDescriptorSet writeDescriptorSet = {};
     writeDescriptorSet.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -440,7 +444,7 @@ DescriptorSet& DescriptorSet::bindStorageTexelBuffer(
 
 DescriptorSet& DescriptorSet::bindStorageTexelBuffers(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<BufferView>>& bufferViews)
+    const std::span<const std::reference_wrapper<BufferView>> bufferViews)
 {
     auto bufferViewList = utils::ScopedAllocator::allocateArray<VkBufferView>(bufferViews.size());
 
@@ -454,7 +458,7 @@ DescriptorSet& DescriptorSet::bindStorageTexelBuffers(
 }
 
 DescriptorSet& DescriptorSet::bindStorageTexelBuffers(
-    const uint32_t binding, const uint32_t index, const std::span<VkBufferView>& bufferViews)
+    const uint32_t binding, const uint32_t index, const std::span<const VkBufferView> bufferViews)
 {
     VkWriteDescriptorSet writeDescriptorSet = {};
     writeDescriptorSet.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -498,8 +502,8 @@ DescriptorSet& DescriptorSet::bindUniformBuffer(
 
 DescriptorSet& DescriptorSet::bindUniformBuffers(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<BaseBuffer>>& buffers, const std::span<VkDeviceSize>& offsets,
-    const std::span<VkDeviceSize>& ranges)
+    const std::span<const std::reference_wrapper<BaseBuffer>> buffers,
+    const std::span<const VkDeviceSize> offsets, const std::span<const VkDeviceSize> ranges)
 {
     auto bufferList = utils::ScopedAllocator::allocateArray<VkBuffer>(buffers.size());
 
@@ -513,8 +517,8 @@ DescriptorSet& DescriptorSet::bindUniformBuffers(
 }
 
 DescriptorSet& DescriptorSet::bindUniformBuffers(
-    const uint32_t binding, const uint32_t index, const std::span<VkBuffer>& buffers,
-    const std::span<VkDeviceSize>& offsets, const std::span<VkDeviceSize>& ranges)
+    const uint32_t binding, const uint32_t index, const std::span<const VkBuffer> buffers,
+    const std::span<const VkDeviceSize> offsets, const std::span<const VkDeviceSize> ranges)
 {
     VKW_ASSERT(offsets.empty() || (offsets.size() == buffers.size()));
     VKW_ASSERT(ranges.empty() || (ranges.size() == buffers.size()));
@@ -569,8 +573,8 @@ DescriptorSet& DescriptorSet::bindStorageBuffer(
 
 DescriptorSet& DescriptorSet::bindStorageBuffers(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<BaseBuffer>>& buffers, const std::span<VkDeviceSize>& offsets,
-    const std::span<VkDeviceSize>& ranges)
+    const std::span<const std::reference_wrapper<BaseBuffer>> buffers,
+    const std::span<const VkDeviceSize> offsets, const std::span<const VkDeviceSize> ranges)
 {
     auto bufferList = utils::ScopedAllocator::allocateArray<VkBuffer>(buffers.size());
 
@@ -584,8 +588,8 @@ DescriptorSet& DescriptorSet::bindStorageBuffers(
 }
 
 DescriptorSet& DescriptorSet::bindStorageBuffers(
-    const uint32_t binding, const uint32_t index, const std::span<VkBuffer>& buffers,
-    const std::span<VkDeviceSize>& offsets, const std::span<VkDeviceSize>& ranges)
+    const uint32_t binding, const uint32_t index, const std::span<const VkBuffer> buffers,
+    const std::span<const VkDeviceSize> offsets, const std::span<const VkDeviceSize> ranges)
 {
     VKW_ASSERT(offsets.empty() || (offsets.size() == buffers.size()));
     VKW_ASSERT(ranges.empty() || (ranges.size() == buffers.size()));
@@ -640,8 +644,8 @@ DescriptorSet& DescriptorSet::bindUniformBufferDynamic(
 
 DescriptorSet& DescriptorSet::bindUniformBuffersDynamic(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<BaseBuffer>>& buffers, const std::span<VkDeviceSize>& offsets,
-    const std::span<VkDeviceSize>& ranges)
+    const std::span<const std::reference_wrapper<BaseBuffer>> buffers,
+    const std::span<const VkDeviceSize> offsets, const std::span<const VkDeviceSize> ranges)
 {
     auto bufferList = utils::ScopedAllocator::allocateArray<VkBuffer>(buffers.size());
 
@@ -655,8 +659,8 @@ DescriptorSet& DescriptorSet::bindUniformBuffersDynamic(
 }
 
 DescriptorSet& DescriptorSet::bindUniformBuffersDynamic(
-    const uint32_t binding, const uint32_t index, const std::span<VkBuffer>& buffers,
-    const std::span<VkDeviceSize>& offsets, const std::span<VkDeviceSize>& ranges)
+    const uint32_t binding, const uint32_t index, const std::span<const VkBuffer> buffers,
+    const std::span<const VkDeviceSize> offsets, const std::span<const VkDeviceSize> ranges)
 {
     VKW_ASSERT(offsets.empty() || (offsets.size() == buffers.size()));
     VKW_ASSERT(ranges.empty() || (ranges.size() == buffers.size()));
@@ -711,8 +715,8 @@ DescriptorSet& DescriptorSet::bindStorageBufferDynamic(
 
 DescriptorSet& DescriptorSet::bindStorageBuffersDynamic(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<BaseBuffer>>& buffers, const std::span<VkDeviceSize>& offsets,
-    const std::span<VkDeviceSize>& ranges)
+    const std::span<const std::reference_wrapper<BaseBuffer>> buffers,
+    const std::span<const VkDeviceSize> offsets, const std::span<const VkDeviceSize> ranges)
 {
     auto bufferList = utils::ScopedAllocator::allocateArray<VkBuffer>(buffers.size());
 
@@ -726,8 +730,8 @@ DescriptorSet& DescriptorSet::bindStorageBuffersDynamic(
 }
 
 DescriptorSet& DescriptorSet::bindStorageBuffersDynamic(
-    const uint32_t binding, const uint32_t index, const std::span<VkBuffer>& buffers,
-    const std::span<VkDeviceSize>& offsets, const std::span<VkDeviceSize>& ranges)
+    const uint32_t binding, const uint32_t index, const std::span<const VkBuffer> buffers,
+    const std::span<const VkDeviceSize> offsets, const std::span<const VkDeviceSize> ranges)
 {
     VKW_ASSERT(offsets.empty() || (offsets.size() == buffers.size()));
     VKW_ASSERT(ranges.empty() || (ranges.size() == buffers.size()));
@@ -781,7 +785,8 @@ DescriptorSet& DescriptorSet::bindInputAttachment(
 
 DescriptorSet& DescriptorSet::bindInputAttachments(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<ImageView>>& imageViews, const std::span<VkImageLayout>& layouts)
+    const std::span<const std::reference_wrapper<ImageView>> imageViews,
+    const std::span<const VkImageLayout> layouts)
 {
     auto imgViewList = utils::ScopedAllocator::allocateArray<VkImageView>(imageViews.size());
 
@@ -795,8 +800,8 @@ DescriptorSet& DescriptorSet::bindInputAttachments(
 }
 
 DescriptorSet& DescriptorSet::bindInputAttachments(
-    const uint32_t binding, const uint32_t index, const std::span<VkImageView>& imageViews,
-    const std::span<VkImageLayout>& layouts)
+    const uint32_t binding, const uint32_t index, const std::span<const VkImageView> imageViews,
+    const std::span<const VkImageLayout> layouts)
 {
     VKW_ASSERT(layouts.empty() || (layouts.size() == imageViews.size()));
 
@@ -851,7 +856,7 @@ DescriptorSet& DescriptorSet::bindAccelerationStructure(
 
 DescriptorSet& DescriptorSet::bindAccelerationStructures(
     const uint32_t binding, const uint32_t index,
-    const std::vector<std::reference_wrapper<TopLevelAccelerationStructure>>& accelerationStructures)
+    const std::span<const std::reference_wrapper<TopLevelAccelerationStructure>> accelerationStructures)
 {
     auto asList
         = utils::ScopedAllocator::allocateArray<VkAccelerationStructureKHR>(accelerationStructures.size());
@@ -867,7 +872,7 @@ DescriptorSet& DescriptorSet::bindAccelerationStructures(
 
 DescriptorSet& DescriptorSet::bindAccelerationStructures(
     const uint32_t binding, const uint32_t index,
-    const std::span<VkAccelerationStructureKHR>& accelerationStructures)
+    const std::span<const VkAccelerationStructureKHR> accelerationStructures)
 {
     VkWriteDescriptorSetAccelerationStructureKHR asWriteDescriptorSet = {};
     asWriteDescriptorSet.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR;
