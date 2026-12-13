@@ -337,13 +337,15 @@ bool testStorageBufferDescriptorBuffer(
 
     const auto layoutOffset = descriptorSetLayout.getLayoutBindingOffset(0);
     const auto layoutSize = descriptorSetLayout.getLayoutSize();
+    const auto alignedLayoutSize = vkw::utils::alignedSize(
+        layoutSize, device.getDescriptorBufferProperties().descriptorBufferOffsetAlignment);
 
     vkw::ResourceDescriptorBuffer<vkw::MemoryType::HostCoherent> descriptorBuffer{};
-    VKW_CHECK_BOOL_RETURN_FALSE(descriptorBuffer.init(device, descriptorCount * layoutSize));
+    VKW_CHECK_BOOL_RETURN_FALSE(descriptorBuffer.init(device, descriptorCount * alignedLayoutSize));
 
     for(size_t i = 0; i < descriptorCount; ++i)
     {
-        const VkDeviceSize offset = layoutOffset + i * layoutSize;
+        const VkDeviceSize offset = layoutOffset + i * alignedLayoutSize;
         descriptorBuffer.writeStorageBuffer(offset, bufferList[i]);
     }
 
@@ -362,7 +364,7 @@ bool testStorageBufferDescriptorBuffer(
     for(size_t i = 0; i < descriptorCount; ++i)
     {
         const Params params = {static_cast<float>(i)};
-        cmdBuffer.setComputeDescriptorBufferOffsets(pipelineLayout, 0, 0, i * layoutSize);
+        cmdBuffer.setComputeDescriptorBufferOffsets(pipelineLayout, 0, 0, i * alignedLayoutSize);
         cmdBuffer.pushConstants(pipelineLayout, params, VK_SHADER_STAGE_COMPUTE_BIT);
         cmdBuffer.dispatch(vkw::utils::divUp(static_cast<uint32_t>(bufferSize), 256));
     }
@@ -487,6 +489,8 @@ bool testStorageBufferDescriptorBufferIndexing(
 
     return downloadAndCheckBuffers(device, bufferList, bufferSize, 1.0f);
 }
+
+// -----------------------------------------------------------------------------------------------------------
 
 bool testStorageImageDescriptorBufferIndexing(
     const vkw::Device& device, const size_t descriptorCount, const size_t imgSize)
@@ -618,6 +622,8 @@ bool testStorageImageDescriptorBufferIndexing(
     return true;
 }
 
+// -----------------------------------------------------------------------------------------------------------
+
 bool testStorageTexelBufferDescriptorBufferIndexing(
     const vkw::Device& device, const size_t descriptorCount, const size_t bufferSize)
 {
@@ -731,6 +737,8 @@ bool testStorageTexelBufferDescriptorBufferIndexing(
     return true;
 }
 
+// -----------------------------------------------------------------------------------------------------------
+
 bool testUniformBufferDescriptorBufferIndexing(const vkw::Device& device, const size_t descriptorCount)
 {
     std::vector<vkw::HostCoherentBuffer<float>> bufferList{descriptorCount};
@@ -825,6 +833,8 @@ bool testUniformBufferDescriptorBufferIndexing(const vkw::Device& device, const 
 
     return true;
 }
+
+// -----------------------------------------------------------------------------------------------------------
 
 bool testUniformTexelBufferDescriptorBufferIndexing(const vkw::Device& device, const size_t descriptorCount)
 {
@@ -925,6 +935,8 @@ bool testUniformTexelBufferDescriptorBufferIndexing(const vkw::Device& device, c
 
     return true;
 }
+
+// -----------------------------------------------------------------------------------------------------------
 
 bool testSampledImageDescriptorBufferIndexing(const vkw::Device& device, const size_t descriptorCount)
 {
@@ -1069,6 +1081,8 @@ bool testSampledImageDescriptorBufferIndexing(const vkw::Device& device, const s
 
     return true;
 }
+
+// -----------------------------------------------------------------------------------------------------------
 
 bool testCombinedImageSamplerDescriptorBufferIndexing(const vkw::Device& device, const size_t descriptorCount)
 {

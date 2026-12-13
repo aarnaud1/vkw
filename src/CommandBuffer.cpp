@@ -539,9 +539,10 @@ const CommandBuffer& CommandBuffer::waitEvent(
     const std::span<const VkBufferMemoryBarrier> bufferMemoryBarriers,
     const std::span<const VkImageMemoryBarrier> imageMemoryBarriers) const
 {
+    const auto eventValue = event.getHandle();
+
     device_->vk().vkCmdWaitEvents(
-        commandBuffer_, 1, &event.getHandle(), srcFlags, dstFlags,
-        static_cast<uint32_t>(memoryBarriers.size()),
+        commandBuffer_, 1, &eventValue, srcFlags, dstFlags, static_cast<uint32_t>(memoryBarriers.size()),
         reinterpret_cast<const VkMemoryBarrier*>(memoryBarriers.data()),
         static_cast<uint32_t>(bufferMemoryBarriers.size()),
         reinterpret_cast<const VkBufferMemoryBarrier*>(bufferMemoryBarriers.data()),
@@ -579,7 +580,9 @@ const CommandBuffer& CommandBuffer::waitEvent(
     info.imageMemoryBarrierCount = static_cast<uint32_t>(imageMemoryBarriers.size());
     info.pImageMemoryBarriers = imageMemoryBarriers.data();
 
-    device_->vk().vkCmdWaitEvents2(commandBuffer_, 1, &event.getHandle(), &info);
+    const auto eventValue = event.getHandle();
+
+    device_->vk().vkCmdWaitEvents2(commandBuffer_, 1, &eventValue, &info);
     return *this;
 }
 

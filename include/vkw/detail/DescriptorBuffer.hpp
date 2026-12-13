@@ -43,6 +43,9 @@ class DescriptorBuffer final
     : public Buffer<uint8_t, memType, additionalBufferFlags | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT>
 {
   public:
+    using BaseBufferType
+        = Buffer<uint8_t, memType, additionalBufferFlags | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT>;
+
     constexpr DescriptorBuffer() {}
 
     explicit DescriptorBuffer(
@@ -51,15 +54,9 @@ class DescriptorBuffer final
         const std::vector<uint32_t>& queueFamilyIndices = {}, void* pCreateNext = nullptr,
         const bool useDedicatedAllocation = false, const char* pName = nullptr)
     {
-        // Make sure the buffer base address is aligned with
-        // VkPhysicalDeviceDescriptorBufferPropertiesEXT::descriptorBufferOffsetAlignment. This class must
-        // at least guarantee that.
-        const auto minAlignment = device.getDescriptorBufferProperties().descriptorBufferOffsetAlignment;
-        const VkDeviceSize align = std::max(minAlignment, alignment);
-
         VKW_CHECK_BOOL_FAIL(
             this->init(
-                device, size, usage, align, sharingMode, queueFamilyIndices, pCreateNext,
+                device, size, usage, alignment, sharingMode, queueFamilyIndices, pCreateNext,
                 useDedicatedAllocation, pName),
             "Error creating descriptor buffer");
     }
@@ -68,15 +65,39 @@ class DescriptorBuffer final
         const Device& device, const VkBufferCreateInfo& createInfo, const VkDeviceSize alignment = 0,
         const bool useDedicatedAllocation = false, const char* pName = nullptr)
     {
+        VKW_CHECK_BOOL_FAIL(
+            this->init(device, createInfo, alignment, useDedicatedAllocation, pName),
+            "Error creating descriptor buffer");
+    }
+
+    bool init(
+        const Device& device, const size_t size, const VkBufferUsageFlags usage = {},
+        const VkDeviceSize alignment = 0, const VkSharingMode sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        const std::vector<uint32_t>& queueFamilyIndices = {}, void* pCreateNext = nullptr,
+        const bool useDedicatedAllocation = false, const char* pName = nullptr) override
+    {
         // Make sure the buffer base address is aligned with
         // VkPhysicalDeviceDescriptorBufferPropertiesEXT::descriptorBufferOffsetAlignment. This class must
         // at least guarantee that.
         const auto minAlignment = device.getDescriptorBufferProperties().descriptorBufferOffsetAlignment;
         const VkDeviceSize align = std::max(minAlignment, alignment);
 
-        VKW_CHECK_BOOL_FAIL(
-            this->init(device, createInfo, align, useDedicatedAllocation, pName),
-            "Error creating descriptor buffer");
+        return BaseBufferType::init(
+            device, size, usage, align, sharingMode, queueFamilyIndices, pCreateNext, useDedicatedAllocation,
+            pName);
+    }
+
+    bool init(
+        const Device& device, const VkBufferCreateInfo& createInfo, const VkDeviceSize alignment = 0,
+        const bool useDedicatedAllocation = false, const char* pName = nullptr) override
+    {
+        // Make sure the buffer base address is aligned with
+        // VkPhysicalDeviceDescriptorBufferPropertiesEXT::descriptorBufferOffsetAlignment. This class must
+        // at least guarantee that.
+        const auto minAlignment = device.getDescriptorBufferProperties().descriptorBufferOffsetAlignment;
+        const VkDeviceSize align = std::max(minAlignment, alignment);
+
+        return BaseBufferType::init(device, createInfo, align, useDedicatedAllocation, pName);
     }
 
     DescriptorBuffer(const DescriptorBuffer&) = delete;

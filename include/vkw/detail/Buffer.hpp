@@ -115,11 +115,11 @@ class Buffer : public BaseBuffer
         return *this;
     }
 
-    ~Buffer() { this->clear(); }
+    virtual ~Buffer() { this->clear(); }
 
     bool initialized() const final override { return initialized_; }
 
-    bool init(
+    virtual bool init(
         const Device& device, const size_t size, const VkBufferUsageFlags usage = {},
         const VkDeviceSize alignment = 0, const VkSharingMode sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         const std::vector<uint32_t>& queueFamilyIndices = {}, void* pCreateNext = nullptr,
@@ -138,7 +138,7 @@ class Buffer : public BaseBuffer
         return this->init(device, createInfo, alignment, useDedicatedAllocation, pName);
     }
 
-    bool init(
+    virtual bool init(
         const Device& device, const VkBufferCreateInfo& createInfo, const VkDeviceSize alignment = 0,
         const bool useDedicatedAllocation = false, const char* pName = nullptr)
     {
